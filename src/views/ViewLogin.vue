@@ -125,6 +125,36 @@
             {{ formError }}
           </p>
 
+          <div
+            v-if="showResendVerification"
+            class="verification-notice"
+            role="status"
+          >
+            <div class="verification-notice-header">
+              <i class="bi bi-envelope-exclamation" aria-hidden="true"></i>
+              <strong>Tu cuenta aún no está verificada</strong>
+            </div>
+
+            <p>
+              Te enviamos un enlace de activación cuando te registraste.
+              Si expiró o no lo encuentras, puedes solicitar uno nuevo.
+            </p>
+
+            <button
+              type="button"
+              class="resend-button"
+              :disabled="isResending || isLoading"
+              @click="resendVerificationEmail"
+            >
+              <span v-if="isResending" class="button-spinner" aria-hidden="true"></span>
+              {{ isResending ? 'Enviando correo...' : 'Reenviar correo de verificación' }}
+            </button>
+
+            <p v-if="resendMessage" class="resend-message" role="status">
+              {{ resendMessage }}
+            </p>
+          </div>
+
           <button
             type="submit"
             class="submit-button"
@@ -173,6 +203,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/authStore';
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
+
 
 const apiUrl = inject('apiUrl');
 const mode = inject('mode');
@@ -187,6 +219,9 @@ const password = ref('');
 const showPassword = ref(false);
 const isLoading = ref(false);
 const formError = ref('');
+const showResendVerification = ref(false);
+const isResending = ref(false);
+const resendMessage = ref('');
 
 const emailTouched = ref(false);
 const passwordTouched = ref(false);
@@ -228,6 +263,8 @@ const buildApiUrl = (path) => {
 
 const clearFormError = () => {
   formError.value = '';
+  showResendVerification.value = false;
+  resendMessage.value = '';
 };
 
 const touchFields = () => {
@@ -339,6 +376,52 @@ const registerLoginEvent = async () => {
   }
 };
 
+const trackAppEventSafely = async (eventData) => {
+  try {
+    await trackAppEvent(apiUrl, eventData);
+  } catch (error) {
+    console.warn('No se pudo registrar el evento de la aplicación:', error);
+  }
+}
+
+const resendVerificationEmail = async () => {
+  if (isResending.value || !showResendVerification.value || emailError.value) {
+    return;
+  }
+
+  isResending.value = true;
+  resendMessage.value = '';
+
+  try {
+    const response = await axios.post(
+      buildApiUrl('users/resend-verification-email'),
+      { email: normalizedEmail.value }
+    );
+
+    const result = response?.data?.salida?.[0];
+
+    if (result?.status !== 'success') {
+      throw new Error('RESEND_FAILED');
+    }
+
+    resendMessage.value = result.message ||
+      'Si tu cuenta está pendiente de activación, recibirás un nuevo enlace. Revisa también spam.';
+
+    await Swal.fire({
+      title: 'Solicitud recibida',
+      text: resendMessage.value,
+      icon: 'success',
+      confirmButtonText: t('buttons.accept')
+    });
+  } catch (error) {
+    resendMessage.value = error?.response?.status === 429
+      ? 'Demasiadas solicitudes. Intenta nuevamente más tarde.'
+      : 'No fue posible solicitar un nuevo enlace. Inténtalo más tarde.';
+  } finally {
+    isResending.value = false;
+  }
+};
+
 const login = async () => {
   if (isLoading.value) {
     return;
@@ -388,6 +471,13 @@ const login = async () => {
 
     registerLoginEvent();
 
+    await trackAppEventSafely({
+      userAgent: navigator.userAgent,
+      date: new Date().toISOString(),
+      type: 'login_user',
+      description: `login user:${normalizedEmail.value}`
+    });
+
     await Swal.fire({
       title: t('responseApisSeccion.loginTitle'),
       text: t('responseApisSeccion.loginSuccess'),
@@ -400,6 +490,15 @@ const login = async () => {
     await router.replace(getSafeRedirect());
   } catch (error) {
     if (isCanceledRequest(error)) {
+      return;
+    }
+
+    const responseData = error?.response?.data;
+    const errorCode = responseData?.errorCode;
+
+    if (errorCode === 'EMAIL_NOT_VERIFIED' && responseData?.canResendVerification === true) {
+      showResendVerification.value = true;
+      formError.value = '';
       return;
     }
 
@@ -598,6 +697,63 @@ onBeforeUnmount(() => {
   color: var(--error-text);
   font-weight: 700;
   text-align: center;
+}
+
+.verification-notice {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #d7aa42;
+  border-radius: 12px;
+  background: rgba(234, 179, 8, 0.09);
+  color: var(--page-text);
+}
+
+.verification-notice-header {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.verification-notice-header i {
+  font-size: 1.3rem;
+}
+
+.verification-notice p {
+  margin: 0.75rem 0;
+  color: var(--muted-text);
+  line-height: 1.5;
+}
+
+.resend-button {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: 10px;
+  background: #2479b8;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.resend-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.resend-button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.verification-notice .resend-message {
+  margin-bottom: 0;
+  font-weight: 600;
 }
 
 .submit-button {

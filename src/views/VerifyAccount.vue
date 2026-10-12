@@ -70,6 +70,58 @@
           {{ errorDetail }}
         </p>
 
+
+        <div
+          v-if="canResend"
+          class="resend-verification"
+        >
+          <p class="state-description">
+            Tu enlace de verificación ha expirado.
+            Ingresa tu correo electrónico para recibir uno nuevo.
+          </p>
+
+          <form @submit.prevent="resendVerificationEmail">
+
+            <label for="verification-email">
+              Correo electrónico
+            </label>
+
+            <input
+              id="verification-email"
+              v-model.trim="resendEmail"
+              type="email"
+              class="form-control"
+              placeholder="Ingresa tu correo electrónico"
+              autocomplete="email"
+              maxlength="150"
+              required
+              :disabled="isResending"
+            >
+
+            <button
+              type="submit"
+              class="btn btn-primary resend-button"
+              :disabled="isResending || !resendEmail.trim()"
+            >
+              {{
+                isResending
+                  ? 'Enviando correo...'
+                  : 'Enviar nuevo enlace'
+              }}
+            </button>
+
+          </form>
+
+          <p
+            v-if="resendMessage"
+            class="state-description"
+            role="status"
+          >
+            {{ resendMessage }}
+          </p>
+
+        </div>
+
         <div class="verification-actions">
           <button
             v-if="hasToken"
@@ -116,6 +168,11 @@ const mode = inject('mode', 'light');
 
 const status = ref('loading');
 const errorDetail = ref('');
+
+const resendEmail = ref('');
+const isResending = ref(false);
+const resendMessage = ref('');
+const canResend = ref(false);
 
 let requestController = null;
 let redirectTimer = null;
@@ -181,6 +238,10 @@ function scheduleRedirect() {
 }
 
 async function verifyAccount() {
+
+  canResend.value = false;
+  resendMessage.value = '';
+
   if (!hasToken.value) {
     status.value = 'error';
     errorDetail.value = 'El enlace de verificación no contiene un token válido.';
@@ -221,15 +282,90 @@ async function verifyAccount() {
     status.value = 'success';
     scheduleRedirect();
   } catch (error) {
-    if (axios.isCancel(error) || error?.code === 'ERR_CANCELED') {
+
+    if (
+      axios.isCancel(error) ||
+      error?.code === 'ERR_CANCELED'
+    ) {
       return;
     }
 
-    console.error('Error al verificar la cuenta:', error);
+    console.error(
+      'Error al verificar la cuenta:',
+      error
+    );
+
+    const apiError = error?.response?.data;
+
+    const errorCode =
+      apiError?.code ||
+      apiError?.errorCode ||
+      apiError?.salida?.[0]?.code;
+
+    canResend.value =
+      errorCode === 'VERIFICATION_TOKEN_EXPIRED';
+
     status.value = 'error';
-    errorDetail.value = getErrorDetail(error);
+
+    errorDetail.value = canResend.value
+      ? 'El enlace de verificación ha vencido.'
+      : getErrorDetail(error);
+
+  }
+}
+
+async function resendVerificationEmail() {
+
+  if (isResending.value) {
+    return;
+  }
+
+  const email = resendEmail.value
+    .trim()
+    .toLowerCase();
+
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    resendMessage.value =
+      'Ingresa un correo electrónico válido.';
+    return;
+  }
+
+  isResending.value = true;
+  resendMessage.value = '';
+
+  try {
+
+    const response = await axios.post(
+      buildApiUrl('users/resend-verification-email'),
+      {
+        email: resendEmail.value.trim().toLowerCase()
+      }
+    );
+
+    const resultado = response.data.salida[0];
+
+    if (resultado.status === 'success') {
+      resendMessage.value = resultado.message;
+    }
+
+  } catch (error) {
+
+    console.error(
+      'Error reenviando correo:',
+      error
+    );
+
+    resendMessage.value =
+      error?.response?.status === 429
+        ? 'Has realizado demasiadas solicitudes. Espera unos minutos.'
+        : 'No fue posible procesar la solicitud. Inténtalo nuevamente.';
+
   } finally {
-    requestController = null;
+
+    isResending.value = false;
+
   }
 }
 
@@ -444,5 +580,47 @@ onBeforeUnmount(() => {
     transition-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+.resend-verification {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.resend-verification form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.resend-verification label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.resend-verification .form-control {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--page-text);
+  font-size: 1rem;
+}
+
+.resend-verification .form-control:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.resend-button {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 10px;
+  font-weight: 600;
 }
 </style>

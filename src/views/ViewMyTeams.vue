@@ -333,6 +333,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
 
 const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
@@ -607,6 +608,14 @@ const registerListEvent = async () => {
   }
 };
 
+const trackAppEventSafely = async (eventData) => {
+  try {
+    await trackAppEvent(apiUrl, eventData);
+  } catch (error) {
+    console.warn('No se pudo registrar el evento de la aplicación:', error);
+  }
+};
+
 const loadTeams = async () => {
   const session = getSessionData();
 
@@ -643,6 +652,16 @@ const loadTeams = async () => {
 
     teams.value = normalizeTeams(response?.data);
     void registerListEvent();
+
+    void trackAppEventSafely({
+      userAgent: navigator.userAgent,
+      date: new Date().toISOString(),
+      type: 'list_teams_user',
+      description:
+        `userName: ${localStorage.getItem('userName') || ''} listado de equipos`
+    });
+
+    
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;

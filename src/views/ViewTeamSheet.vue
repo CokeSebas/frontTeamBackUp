@@ -804,6 +804,7 @@
 
   import { generateTeamPDF } from '../utils/imprimirTeamSheet';
   import { createEvent } from "@/services/eventService";
+  import { trackAppEvent } from "@/services/appEventService";
 
   //Natures
   //import NaturesTranslator from '../utils/resources/Natures/TranslatorNatures';
@@ -1226,6 +1227,14 @@
         }
       },
 
+      async trackAppEventSafely(eventData) {
+        try {
+          await trackAppEvent(this.apiUrl, eventData);
+        } catch (error) {
+          console.warn('No se pudo registrar el evento de la aplicación:', error);
+        }
+      },
+
       selectCategory(category) {
         this.selectedCategory = category;
       },
@@ -1470,6 +1479,18 @@
             teamName: this.form.teamName || null
           });
 
+          void this.trackAppEventSafely({
+            userAgent: navigator.userAgent,
+            date: new Date().toISOString(),
+            type: 'print_team_sheet',
+            description:
+              `Usuario: ${this.form.playerName || 'sin nombre'} ` +
+              `imprimió team sheet, tipo: ${this.selectedAction}, ` +
+              `idioma: ${this.selectedLanguage}`,
+            teamName: this.form.teamName || null,
+            language: this.selectedLanguage
+          });
+
           await generateTeamPDF({
             playerName: this.form.playerName,
             trainerName: this.form.trainerName,
@@ -1532,6 +1553,18 @@
               `imprimió team sheet blanco, tipo: ${this.selectedAction}, ` +
               `idioma: ${this.selectedLanguage}`,
             teamName: this.form.teamName || null
+          });
+
+          void this.trackAppEventSafely({
+            userAgent: navigator.userAgent,
+            date: new Date().toISOString(),
+            type: 'print_team_sheet',
+            description:
+              `Usuario: ${this.form.playerName || 'sin nombre'} ` +
+              `imprimió team sheet, tipo: ${this.selectedAction}, ` +
+              `idioma: ${this.selectedLanguage}`,
+            teamName: this.form.teamName || null,
+            language: this.selectedLanguage
           });
 
           await generateTeamPDF({
@@ -2594,15 +2627,16 @@
   }
 
   .field-label-container {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 5px;
-}
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+  }
 
-.field-label-container label {
-  margin-bottom: 0;
-}
+  .field-label-container label {
+    margin-bottom: 0;
+  }
 
 .field-tooltip {
   position: relative;
@@ -3329,6 +3363,28 @@
 
     .remove-image-button {
       width: 100%;
+    }
+
+    .field-tooltip {
+      position: static;
+    }
+
+    .field-tooltip__content {
+      left: 0;
+      right: auto;
+      bottom: calc(100% + 8px);
+      width: min(280px, 100%);
+      max-width: 100%;
+      transform: translateY(4px);
+    }
+
+    .field-tooltip:hover .field-tooltip__content,
+    .field-tooltip:focus-within .field-tooltip__content {
+      transform: translateY(0);
+    }
+
+    .field-tooltip__content::after {
+      display: none;
     }
   }
 </style>

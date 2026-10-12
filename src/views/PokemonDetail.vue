@@ -253,6 +253,7 @@ import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
 import ShareButtons from '../components/ShareButtons.vue';
 
 export default {
@@ -442,6 +443,16 @@ export default {
 
         if (trackEvent) {
           void this.registerViewEvent();
+
+          void this.trackAppEventSafely({
+            userAgent: navigator.userAgent,
+            date: new Date().toISOString(),
+            type: 'pokemon_detail',
+            description:
+              `detalle del pokemon ${this.pokemonDisplayName}, ` +
+              `pokeId: ${this.id}`
+          });
+
         }
       } catch (error) {
         if (this.isCanceledRequest(error)) {
@@ -517,6 +528,14 @@ export default {
           'No se pudo registrar el evento de visualización:',
           error
         );
+      }
+    },
+
+    async trackAppEventSafely(eventData) {
+      try {
+        await trackAppEvent(this.apiUrl, eventData);
+      } catch (error) {
+        console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
     },
 

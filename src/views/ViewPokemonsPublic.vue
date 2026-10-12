@@ -394,6 +394,7 @@ import Swal from 'sweetalert2';
 
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
 
 const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', null);
@@ -638,6 +639,14 @@ const registerListEvent = async () => {
   }
 };
 
+const trackAppEventSafely = async (eventData) => {
+  try {
+    await trackAppEvent(apiUrl, eventData);
+  } catch (error) {
+    console.warn('No se pudo registrar el evento de la aplicación:', error);
+  }
+};
+
 const loadPokemons = async () => {
   pokemonsController?.abort();
 
@@ -663,6 +672,13 @@ const loadPokemons = async () => {
     selectedPokemonIds.value = [];
 
     void registerListEvent();
+
+    void trackAppEventSafely({
+      userAgent: navigator.userAgent,
+      date: new Date().toISOString(),
+      type: 'list_pokemons_public',
+      description: 'listado de pokemons publicos'
+    });
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;

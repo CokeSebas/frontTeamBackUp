@@ -183,6 +183,7 @@ import Swal from 'sweetalert2'
 
 import ShareButtons from '../components/ShareButtons.vue'
 import { createEvent } from '@/services/eventService'
+import { trackAppEvent } from "@/services/appEventService";
 
 const mode = inject('mode', ref('light'))
 const apiUrl = inject('apiUrl', '')
@@ -248,6 +249,14 @@ const registerAnalyticsEvent = async (description) => {
   }
 }
 
+const trackAppEventSafely = async (eventData) => {
+  try {
+    await trackAppEvent(apiUrl, eventData);
+  } catch (error) {
+    console.warn('No se pudo registrar el evento de la aplicación:', error);
+  }
+}
+
 const loadTopPlayers = async () => {
   loading.value = true
   errorMessage.value = ''
@@ -273,6 +282,14 @@ const loadTopPlayers = async () => {
       void registerAnalyticsEvent(
         `Visualización de la imagen del top del torneo ${tournamentName.value}`
       )
+
+      void trackAppEventSafely({
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+        date: new Date().toISOString(),
+        type: `top_tournament, id_tournament: ${idTorneo.value}`,
+        description: `Usuario visualizó el top del torneo ${tournamentName.value}, ` +
+          `cantidad de jugadores: ${players.length}`
+      });
     }
   } catch (error) {
     console.error('Error cargando el top del torneo', error)
@@ -394,7 +411,16 @@ const downloadImage = async (theme) => {
 
     void registerAnalyticsEvent(
       `Descarga de imagen ${selectedTheme} del torneo ${idTorneo.value}`
-    )
+    );
+
+    void trackAppEventSafely({
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      date: new Date().toISOString(),
+      type: `top_tournament, id_tournament: ${idTorneo.value}`,
+      description: `Usuario visualizó el top del torneo ${tournamentName.value}`,
+    });
+
+    
   } catch (error) {
     console.error('Error generando la imagen del torneo', error)
     await Swal.fire({

@@ -226,6 +226,7 @@
 import axios from 'axios';
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";
 
 const POKEMON_FIELDS = ['poke1', 'poke2', 'poke3', 'poke4', 'poke5', 'poke6'];
 
@@ -392,6 +393,13 @@ export default {
 
       if (teamsResult.status === 'fulfilled') {
         this.trackPageVisit();
+
+        void this.trackAppEventSafely({
+          userAgent: navigator.userAgent,
+          date: new Date().toISOString(),
+          type: 'list_teams_public',
+          description: 'listado de equipos publicos'
+        });
       }
     },
 
@@ -405,6 +413,14 @@ export default {
         });
       } catch (error) {
         console.warn('No fue posible registrar la visita:', error);
+      }
+    },
+
+    async trackAppEventSafely(eventData) {
+      try {
+        await trackAppEvent(this.apiUrl, eventData);
+      } catch (error) {
+        console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
     },
 

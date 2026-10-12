@@ -370,6 +370,7 @@ import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
 
 export default {
   name: 'MyPokemonDetail',
@@ -599,6 +600,19 @@ export default {
         if (trackEvent) {
           void this.registerViewEvent();
         }
+
+        void this.trackAppEventSafely({
+          userAgent: navigator.userAgent,
+          date: new Date().toISOString(),
+          type: 'pokemon_detail_user',
+          description:
+            `userName: ${localStorage.getItem('userName') || ''} ` +
+            `detalle del pokemon ${this.pokemonDisplayName}, ` +
+            `pokeId: ${this.id}`,
+          teamName: null,
+          language: null
+        });
+
       } catch (error) {
         if (this.isCanceledRequest(error)) {
           return;
@@ -704,6 +718,14 @@ export default {
         this.showCopyMessage(
           this.$t('responseApisSeccion.copyError')
         );
+      }
+    },
+
+    async trackAppEventSafely(eventData) {
+      try {
+        await trackAppEvent(this.apiUrl, eventData);
+      } catch (error) {
+        console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
     },
 

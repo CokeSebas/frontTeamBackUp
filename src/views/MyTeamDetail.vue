@@ -302,6 +302,7 @@ import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 import ShareButtons from '../components/ShareButtons.vue';
 import { createEvent } from '@/services/eventService';
+import { trackAppEvent } from "@/services/appEventService";	
 
 export default {
   name: 'MyTeamDetail',
@@ -472,6 +473,7 @@ export default {
 
         this.updateHead();
         void this.trackView();
+        void this.trackAppEventSafely();
       } catch (error) {
         if (this.isCanceledRequest(error)) {
           return;
@@ -541,6 +543,22 @@ export default {
           'No fue posible registrar la visualización:',
           error
         );
+      }
+    },
+
+    async trackAppEventSafely() {
+      try {
+        let params = {
+          userAgent: navigator.userAgent,
+          date: new Date().toISOString(),
+          type: 'team_detail',
+          description:
+            `detalle del team ${this.team?.team_name || ''}, teamId: ${this.id}`,
+          teamName: this.team?.team_name || null
+        };
+        await trackAppEvent(this.apiUrl, params);
+      } catch (error) {
+        console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
     },
 
