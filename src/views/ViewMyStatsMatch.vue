@@ -392,7 +392,8 @@
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import html2canvas from 'html2canvas';
 import { jwtDecode } from 'jwt-decode';
 import { useAuthStore } from '@/stores/authStore';
@@ -535,7 +536,7 @@ export default {
 
       try {
         const { token, userId } = this.getAuthData();
-        const response = await axios.get(
+        const response = await api.get(
           this.buildApiUrl(`matches/tournament-users/${userId}`),
           {
             headers: {
@@ -591,7 +592,7 @@ export default {
 
       try {
         const { token } = this.getAuthData();
-        const response = await axios.post(
+        const response = await api.post(
           this.buildApiUrl('matches/tournament-detail'),
           {
             userId,

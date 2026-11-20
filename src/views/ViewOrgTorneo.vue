@@ -153,7 +153,8 @@
 
 <script setup>
 import { computed, inject, onMounted, ref, unref } from 'vue'
-import axios from 'axios'
+//import axios from 'axios'
+import api from '@/services/api';
 import { useRoute, useRouter } from 'vue-router'
 import Swal from 'sweetalert2'
 import { useI18n } from 'vue-i18n'
@@ -322,7 +323,7 @@ const uploadFileWithFormData = async (file, endpoint) => {
   formData.append('file', file)
 
   // Axios agrega automáticamente el boundary correcto de multipart/form-data.
-  await axios.post(buildApiUrl(endpoint), formData)
+  await api.post(buildApiUrl(endpoint), formData)
 }
 
 const uploadFiles = async () => {

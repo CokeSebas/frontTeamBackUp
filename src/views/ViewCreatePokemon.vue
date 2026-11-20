@@ -96,7 +96,7 @@
                 placeholder="Pokémon @ Item
 Ability: Ability
 Tera Type: Normal
-EVs: 100 HP / 100 Atk / 100 Def / 100 SpA / 100 SpD / 100 Spe
+SPs: 10 HP / 10 Atk / 10 Def / 10 SpA / 10 SpD / 10 Spe
 Timid Nature
 IVs: 0 Atk
 - Move 1
@@ -307,7 +307,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
 import { useHead } from '@vueuse/head';
@@ -563,7 +564,7 @@ const getSubFormats = async () => {
   subFormatsController = new AbortController();
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('subformats'),
       {
         signal: subFormatsController.signal
@@ -669,7 +670,7 @@ const createPokemon = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl('pokemon'),
       createPayload(userId),
       {

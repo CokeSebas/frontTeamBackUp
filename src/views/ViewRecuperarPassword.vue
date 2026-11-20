@@ -79,7 +79,8 @@
 
 <script setup>
 import { inject, onMounted, ref } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import Swal from 'sweetalert2';
@@ -130,7 +131,7 @@ const resetPassword = async () => {
   isLoading.value = true;
 
   try {
-    await axios.post(buildApiUrl('users/reset-password'), {
+    await api.post(buildApiUrl('users/reset-password'), {
       token,
       newPassword: newPassword.value
     });
@@ -145,7 +146,7 @@ const resetPassword = async () => {
 
     await router.replace('/login');
   } catch (error) {
-    const apiMessage = axios.isAxiosError(error)
+    const apiMessage = api.isAxiosError(error)
       ? error.response?.data?.message
       : null;
 

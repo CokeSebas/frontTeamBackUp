@@ -109,51 +109,55 @@
               <div
                 v-for="(pokemon, index) in pokemonList"
                 :key="index"
-                class="pokemon-row autocomplete"
+                class="pokemon-row"
               >
-                <input
-                  v-model="pokemon.name"
-                  class="pokemon-input"
-                  :placeholder="`Pokemon ${index + 1}`"
-                  :aria-label="`Pokemon ${index + 1}`"
-                  autocomplete="off"
-                  @input="onPokemonInput(index)"
-                  @focus="
-                    activeAutocompleteId = index;
-                    activeSuggestionIndex = -1
-                  "
-                  @keydown="
-                    onKeyDown(
-                      $event,
-                      suggestions[index],
-                      (selected) => selectPokemon(index, selected)
-                    )
-                  "
-                />
-                <!-- Suggestions -->
-                <ul
-                  v-if="
-                    suggestions[index]?.length &&
-                    activeAutocompleteId === index
-                  "
-                  class="suggestions"
-                >
-                  <li
-                    v-for="(pokemonSuggestion, idx) in suggestions[index]"
-                    :key="pokemonSuggestion.id"
-                    class="suggestion-item"
-                    :class="{ active: idx === activeSuggestionIndex }"
-                    @mousedown.prevent="selectPokemon(index, pokemonSuggestion)"
+                <!-- El buscador tiene su propio contexto de posicionamiento. -->
+                <div class="pokemon-name-field autocomplete">
+                  <input
+                    v-model="pokemon.name"
+                    class="pokemon-input"
+                    :placeholder="`Pokemon ${index + 1}`"
+                    :aria-label="`Pokemon ${index + 1}`"
+                    autocomplete="off"
+                    @input="onPokemonInput(index)"
+                    @focus="
+                      activeAutocompleteId = index;
+                      activeSuggestionIndex = -1
+                    "
+                    @keydown="
+                      onKeyDown(
+                        $event,
+                        suggestions[index],
+                        (selected) => selectPokemon(index, selected)
+                      )
+                    "
+                  />
+                  <!-- Suggestions -->
+                  <ul
+                    v-if="
+                      suggestions[index]?.length &&
+                      activeAutocompleteId === index
+                    "
+                    class="suggestions"
                   >
-                    <img
-                      :src="pokemonSuggestion.imageUrl"
-                      class="pokemon-thumb"
-                      :alt="pokemonSuggestion.name"
-                      loading="lazy"
+                    <li
+                      v-for="(pokemonSuggestion, idx) in suggestions[index]"
+                      :key="pokemonSuggestion.id"
+                      class="suggestion-item"
+                      :class="{ active: idx === activeSuggestionIndex }"
+                      @mousedown.prevent="selectPokemon(index, pokemonSuggestion)"
+                      @click="selectPokemon(index, pokemonSuggestion)"
                     >
-                    {{ pokemonSuggestion.name }}
-                  </li>
-                </ul>
+                      <img
+                        :src="pokemonSuggestion.imageUrl"
+                        class="pokemon-thumb"
+                        :alt="pokemonSuggestion.name"
+                        loading="lazy"
+                      >
+                      {{ pokemonSuggestion.name }}
+                    </li>
+                  </ul>
+                </div>
 
                 <!-- Botón desplegable -->
                 <button
@@ -798,7 +802,8 @@
 
 
 <script>
-  import axios from 'axios';
+  //import axios from 'axios';
+  import api from '@/services/api';
   import Swal from 'sweetalert2';
   import { useHead } from '@vueuse/head';
 
@@ -813,6 +818,7 @@
   import NaturesFre from '../utils/resources/Natures/NaturesFre';
   import NaturesGer from '../utils/resources/Natures/NaturesGer';
   import NaturesIta from '../utils/resources/Natures/NaturesIta';
+  import NaturesEsLa from '../utils/resources/Natures/NaturesEsLa';
 
   //habilities
   import AbilitiesEs from '../utils/resources/Abilities/AbilitiesEs';
@@ -820,6 +826,7 @@
   import AbilitiesFre from '../utils/resources/Abilities/AbilitiesFre';
   import AbilitiesGer from '../utils/resources/Abilities/AbilitiesGer';
   import AbilitiesIta from '../utils/resources/Abilities/AbilitiesIta';
+  import AbilitiesEsLa from '../utils/resources/Abilities/AbilitiesEsLa';
 
   //Items
   import ItemsEs from '../utils/resources/Items/ItemsEs';
@@ -827,6 +834,7 @@
   import ItemsFre from '../utils/resources/Items/ItemsFre';
   import ItemsGer from '../utils/resources/Items/ItemsGer';
   import ItemsIta from '../utils/resources/Items/ItemsIta';
+  import ItemsEsLa from '../utils/resources/Items/ItemsEsLa';
 
   //movs
   import MovesEs from '../utils/resources/Moves/MovesEs';
@@ -834,6 +842,7 @@
   import MovesFre from '../utils/resources/Moves/MovesFre';
   import MovesGer from '../utils/resources/Moves/MovesGer';
   import MovesIta from '../utils/resources/Moves/MovesIta';
+  import MovesEsLa from '../utils/resources/Moves/MovesEsLa';
 
   const createEmptyPokemon = () => ({
     name: '',
@@ -895,7 +904,7 @@
         
         teamPaste: '',
 
-        selectedLanguage: 'Es',
+        selectedLanguage: 'EsLa',
 
         categories: [
           { label: 'Junior', value: 0 },
@@ -907,15 +916,13 @@
         selectedAction: 'open',
 
         languages: [
-          //{ label: 'Traditional Chinese', value: 'Cht' },
-          //{ label: 'Simplified Chinese', value: 'Chs' },
           { label: 'English', value: 'En' },
           { label: 'Spanish', value: 'Es' },
+          { label: 'Spanish (Latam)', value: 'EsLa' },
           { label: 'French', value: 'Fre' },
           { label: 'German', value: 'Ger' },
           { label: 'Italian', value: 'Ita' },
-          //{ label: 'Japanese', value: 'Jpn' },
-          //{ label: 'Korean', value: 'Kor' }
+          { label: 'All Languages', value: 'allLanguage' },
         ],
 
         natureLanguages: {
@@ -923,7 +930,8 @@
           En: NaturesEn,
           Fre: NaturesFre,
           Ger: NaturesGer,
-          Ita: NaturesIta
+          Ita: NaturesIta,
+          EsLa: NaturesEsLa
         },
 
         natureSuggestions: [],
@@ -934,7 +942,8 @@
           En: AbilitiesEn,
           Fre: AbilitiesFre,
           Ger: AbilitiesGer,
-          Ita: AbilitiesIta
+          Ita: AbilitiesIta,
+          EsLa: AbilitiesEsLa
         },
         abilitySuggestions: [],
         activeAbilityAutocomplete:null,
@@ -944,7 +953,8 @@
           En: ItemsEn,
           Fre: ItemsFre,
           Ger: ItemsGer,
-          Ita: ItemsIta
+          Ita: ItemsIta,
+          EsLa: ItemsEsLa
         },
         itemSuggestions: [],
         activeItemAutocomplete:null,
@@ -954,7 +964,8 @@
           En: MovesEn,
           Fre: MovesFre,
           Ger: MovesGer,
-          Ita: MovesIta
+          Ita: MovesIta,
+          EsLa: MovesEsLa
         },
 
         moveSuggestions: [],
@@ -1296,7 +1307,7 @@
               throw new Error('AUTH_REQUIRED');
             }
 
-            response = await axios.get(
+            response = await api.get(
               this.buildApiUrl(`teams/teamsheet-user/${cleanId}`),
               {
                 headers: {
@@ -1305,7 +1316,7 @@
               }
             );
           } else {
-            response = await axios.get(
+            response = await api.get(
               this.buildApiUrl(`teams/${cleanId}`)
             );
           }
@@ -1491,6 +1502,8 @@
             language: this.selectedLanguage
           });
 
+          console.log('Imprimiendo team sheet...', this.inputMode);
+
           await generateTeamPDF({
             playerName: this.form.playerName,
             trainerName: this.form.trainerName,
@@ -1630,7 +1643,7 @@
       },
       async loadPokemons() {
         try {
-          const response = await axios.get(
+          const response = await api.get(
             this.buildApiUrl('pokemon-seeder')
           );
 
@@ -2114,6 +2127,8 @@
           manualTeam = this.parseShowdownTeam(showdown);
         }
 
+        console.log('Manual team after processing API response:', manualTeam);
+
         if (!manualTeam.length) {
           throw new Error(
             'El servicio no devolvió información válida del equipo.'
@@ -2363,6 +2378,11 @@
           IMAGE_PROCESSING_ERROR: {
             title: this.$t('teamSheetSection.titleImageProcessingError'),
             text: this.$t('teamSheetSection.textImageProcessingError')
+          },
+
+          IMAGES_REQUIRED: {
+            title: 'No se recibieron ambas imágenes',
+            text: 'El servidor no recibió infoImage y statsImage. Revisa el interceptor de archivos en NestJS y el Content-Type de la solicitud.'
           }
         };
 
@@ -2404,13 +2424,57 @@
 
         try {
           const formData = new FormData();
-          formData.append('infoImage', this.teamImages.info);
-          formData.append('statsImage', this.teamImages.stats);
-
-          const response = await axios.post(
-            this.buildApiUrl('teams/read-images'),
-            formData
+          formData.append(
+            'infoImage',
+            this.teamImages.info,
+            this.teamImages.info.name
           );
+          formData.append(
+            'statsImage',
+            this.teamImages.stats,
+            this.teamImages.stats.name
+          );
+
+          // Ayuda a distinguir un fallo de selección de archivos de uno
+          // de procesamiento multipart en el servidor.
+          console.debug('[READ_IMAGES] Archivos preparados:',
+            Array.from(formData.entries()).map(([field, file]) => ({
+              field,
+              name: file.name,
+              size: file.size,
+              type: file.type
+            }))
+          );
+
+          const response = await api.post(
+            this.buildApiUrl('teams/read-images'),
+            formData,
+            {
+              // No fijar manualmente multipart/form-data: el navegador
+              // debe generar el boundary del cuerpo multipart.
+              // undefined también evita heredar application/json de Axios.
+              headers: { 'Content-Type': undefined }
+            }
+          );
+
+          // Algunos controladores retornan { status: 'error' } con HTTP 200.
+          // Detectar ese error ANTES de intentar interpretarlo como Pokémon.
+          const result = response?.data || {};
+          const backendResult = result?.data?.status === 'error'
+            ? result.data
+            : result;
+
+          if (backendResult?.status === 'error' ||
+              backendResult?.code === 'IMAGES_REQUIRED') {
+            const backendError = new Error(
+              backendResult.message || 'No se pudieron leer las imágenes.'
+            );
+            backendError.response = {
+              status: response?.status,
+              data: backendResult
+            };
+            throw backendError;
+          }
 
           this.applyImageTeamResponse(response.data);
 
@@ -2570,6 +2634,7 @@
 
   .teamsheet-layout > .col-md-6 {
     width: 100%;
+    min-width: 0;
     max-width: none;
     padding: 0;
   }
@@ -2729,11 +2794,21 @@
 
   @media (max-width: 991.98px) {
     .teamsheet-layout {
-      grid-template-columns: 1fr;
+      /* 1fr puede tomar el ancho mínimo del nombre del archivo. */
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
   @media (max-width: 767.98px) {
+    /* En móvil las sugerencias ocupan espacio real: el formulario
+       siguiente se desplaza hacia abajo, incluso para el sexto Pokémon. */
+    .pokemon-inputs .suggestions {
+      position: static;
+      width: 100%;
+      max-height: min(42dvh, 240px);
+      margin-top: 6px;
+    }
+
     .teamsheet-page {
       padding: 1rem 0;
     }
@@ -2972,6 +3047,14 @@
     background-color: var(--surface-bg);
   }
 
+  /* El desplegable se posiciona respecto al input y no a toda la fila. */
+  .pokemon-row > .pokemon-name-field {
+    position: relative;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
   .pokemon-input {
     flex: 1;
     width: 100%;
@@ -3108,6 +3191,9 @@
   .image-upload-container {
     display: flex;
     flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     gap: 15px;
     padding: 20px 0;
   }
@@ -3119,6 +3205,9 @@
   }
 
   .upload-card {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
     padding: 18px;
     margin-bottom: 20px;
     border: 1px solid var(--surface-border);
@@ -3141,7 +3230,10 @@
   .upload-example {
     display: block;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     height: 100%;
+    max-height: 100%;
     border: 0;
     border-radius: 8px;
     object-fit: contain;
@@ -3179,6 +3271,8 @@
     position: relative;
     display: flex;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     aspect-ratio: 16 / 9;
     align-items: center;
     justify-content: center;
@@ -3205,6 +3299,8 @@
 
   .selected-image-info {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -3217,12 +3313,16 @@
 
   .selected-image-copy {
     display: flex;
+    flex: 1 1 0%;
     min-width: 0;
+    max-width: 100%;
     flex-direction: column;
     gap: 2px;
   }
 
   .selected-image-copy strong {
+    display: block;
+    max-width: 100%;
     overflow: hidden;
     color: var(--card-text);
     text-overflow: ellipsis;
@@ -3230,8 +3330,20 @@
   }
 
   .selected-image-copy span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
     color: var(--muted-text);
     font-size: 12px;
+  }
+
+  /* El control nativo de archivo no debe imponer su ancho mínimo
+     cuando el nombre de la imagen es muy largo. */
+  .upload-card input[type="file"].form-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .remove-image-button {
@@ -3359,6 +3471,32 @@
     .selected-image-info {
       align-items: stretch;
       flex-direction: column;
+    }
+
+    .image-upload-container {
+      padding: 1rem 0;
+    }
+
+    .upload-card {
+      padding: 12px;
+    }
+
+    .upload-card h5,
+    .upload-description {
+      overflow-wrap: anywhere;
+    }
+
+    /* En pantallas pequeñas mostramos el nombre en el bloque superior
+       (con puntos suspensivos) y evitamos que el input lo duplique y
+       ensanche toda la página. El botón nativo sigue siendo accesible. */
+    .upload-card input[type="file"].form-control {
+      font-size: 0;
+      white-space: nowrap;
+    }
+
+    .upload-card input[type="file"].form-control::file-selector-button {
+      max-width: 100%;
+      font-size: 0.875rem;
     }
 
     .remove-image-button {

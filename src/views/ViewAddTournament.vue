@@ -397,7 +397,8 @@ import {
   unref,
   watch
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
 import { useRouter } from 'vue-router';
@@ -626,7 +627,7 @@ const loadTournaments = async () => {
   loadError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(`tournaments/torneos-user/${userId}`),
       {
         headers: getAuthHeaders()
@@ -721,7 +722,7 @@ const createTournament = async () => {
   };
 
   try {
-    await axios.post(
+    await api.post(
       buildApiUrl('tournaments'),
       payload,
       {

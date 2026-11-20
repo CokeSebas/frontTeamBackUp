@@ -24,6 +24,8 @@ import NaturesTranslator from './resources/Natures/TranslatorNatures.js';
 import { jsPDF } from 'jspdf';
 import { Koffing } from './koff.mjs';
 
+import { generateAllLanguageOTS } from './generateAllLanguageOTS.js';
+
 /**
  * NATURALEZAS
  * Reconoce nombres en español e inglés.
@@ -131,6 +133,310 @@ function getNatureEffect(natureName) {
   return `+${STAT_LABELS[up]} / -${STAT_LABELS[down]}`;
 }
 
+
+
+/**
+ * TRADUCCIONES PARA TEAM SHEET
+ *
+ * Compatible con Vue.js y ESLint.
+ *
+ * Reconoce nombres de Pokémon, habilidades,
+ * objetos, movimientos y naturalezas en los
+ * idiomas disponibles en la plataforma.
+ *
+ * El idioma del paste puede ser diferente
+ * del idioma seleccionado para el PDF.
+ */
+
+const TEAM_SHEET_LANGUAGES = [
+  'En',
+  'EsLa',
+  'Es',
+  'Fre',
+  'Ger',
+  'Ita'
+];
+
+const TEAM_SHEET_TRANSLATORS = {
+  pokes: PokeTranslator,
+  natures: NaturesTranslator,
+  abilities: AbilityTranslator,
+  items: ItemTranslator,
+  moves: MoveTranslator
+};
+
+/**
+ * Normaliza un texto para realizar búsquedas.
+ *
+ * Ejemplos:
+ * "Protección" => "proteccion"
+ * "PROTECCION" => "proteccion"
+ * "Bola Sombra" => "bola sombra"
+ */
+function normalizeTranslationName(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Carga los diccionarios de un idioma.
+ */
+async function loadTeamSheetLanguageCatalog(lang) {
+  const [
+    pokes,
+    natures,
+    abilities,
+    items,
+    moves
+  ] = await Promise.all([
+    import(`./resources/Pokes/Pokes${lang}.js`),
+    import(`./resources/Natures/Natures${lang}.js`),
+    import(`./resources/Abilities/Abilities${lang}.js`),
+    import(`./resources/Items/Items${lang}.js`),
+    import(`./resources/Moves/Moves${lang}.js`)
+  ]);
+
+  return {
+    pokes: pokes.default,
+    natures: natures.default,
+    abilities: abilities.default,
+    items: items.default,
+    moves: moves.default
+  };
+}
+
+/**
+ * Caché de diccionarios.
+ *
+ * Evita volver a importar todos los idiomas
+ * cada vez que se imprime una hoja.
+ */
+let teamSheetCatalogPromise;
+
+function loadTeamSheetCatalogs() {
+  if (!teamSheetCatalogPromise) {
+    teamSheetCatalogPromise = Promise.all(
+      TEAM_SHEET_LANGUAGES.map(async lang => ({
+        lang,
+        data: await loadTeamSheetLanguageCatalog(lang)
+      }))
+    ).catch(error => {
+      teamSheetCatalogPromise = null;
+      throw error;
+    });
+  }
+
+  return teamSheetCatalogPromise;
+}
+
+/**
+ * Construye un índice inverso de traducciones.
+ *
+ * Ejemplo:
+ *
+ * Español latino:
+ * Protección
+ *
+ * Identificador común:
+ * PROTECT
+ *
+ * Inglés:
+ * Protect
+ *
+ * Esto permite traducir independientemente
+ * del idioma original del paste.
+ */
+function buildTeamSheetLookup(catalogs) {
+  const lookups = {};
+
+  for (const [category, translator] of Object.entries(
+    TEAM_SHEET_TRANSLATORS
+  )) {
+    const lookup = new Map();
+
+    const register = (name, id) => {
+      const key = normalizeTranslationName(name);
+
+      if (
+        key &&
+        id !== undefined &&
+        id !== null &&
+        !lookup.has(key)
+      ) {
+        lookup.set(key, String(id));
+      }
+    }
+
+    // Primero registrar nombres reconocidos
+    // directamente por los Translator*.js.
+    for (const [name, id] of Object.entries(
+      translator || {}
+    )) {
+      register(name, id);
+    }
+
+    // Después registrar las traducciones
+    // disponibles en los seis idiomas.
+    for (const catalog of catalogs) {
+      const dictionary =
+        catalog.data?.[category] || {};
+
+      for (const [id, name] of Object.entries(
+        dictionary
+      )) {
+        if (typeof name === 'string') {
+          register(name, id);
+        }
+      }
+    }
+
+    lookups[category] = lookup;
+  }
+
+  return lookups;
+}
+
+/**
+ * Caché del índice de traducciones.
+ */
+let teamSheetLookupPromise;
+
+async function getTeamSheetLookups() {
+  if (!teamSheetLookupPromise) {
+    teamSheetLookupPromise = loadTeamSheetCatalogs()
+      .then(catalogs => ({
+        lookups: buildTeamSheetLookup(catalogs),
+        english: catalogs.find(
+          entry => entry.lang === 'En'
+        )?.data || {}
+      }))
+      .catch(error => {
+        teamSheetLookupPromise = null;
+        throw error;
+      });
+  }
+
+  return teamSheetLookupPromise;
+}
+
+/**
+ * Crea el traductor correspondiente
+ * al idioma seleccionado para el PDF.
+ *
+ * @param {string} lang
+ * @param {Object} targetTranslations
+ */
+async function createTeamSheetTranslator(
+  lang,
+  targetTranslations
+) {
+  const {
+    lookups,
+    english
+  } = await getTeamSheetLookups();
+
+  const unresolved = new Set();
+
+  /**
+   * Traduce un valor.
+   *
+   * @param {string} value
+   * @param {string} category
+   * @param {string} alternative
+   */
+  const translate = (
+    value,
+    category,
+    alternative
+  ) => {
+    const original = String(value ?? '').trim();
+
+    if (!original) {
+      return '';
+    }
+
+    const normalized =
+      normalizeTranslationName(original);
+
+    const alternativeNormalized = alternative
+      ? normalizeTranslationName(alternative)
+      : '';
+
+    const id =
+      lookups[category]?.get(normalized) ??
+      (
+        alternativeNormalized
+          ? lookups[category]?.get(
+            alternativeNormalized
+          )
+          : undefined
+      );
+
+    // No se encontró identificador.
+    if (id === undefined) {
+      unresolved.add(`${category}: ${original}`);
+      return original;
+    }
+
+    // Buscar traducción en el idioma elegido.
+    const localized =
+      targetTranslations?.[category]?.[id];
+
+    if (
+      typeof localized === 'string' &&
+      localized.trim()
+    ) {
+      return localized.trim();
+    }
+
+    // Si falta la traducción seleccionada,
+    // utilizar el texto inglés como respaldo.
+    const englishValue =
+      english?.[category]?.[id];
+
+    if (
+      typeof englishValue === 'string' &&
+      englishValue.trim()
+    ) {
+      return englishValue.trim();
+    }
+
+    unresolved.add(
+      `${category}: ${original} ` +
+      `(sin traducción para ${lang})`
+    );
+
+    return original;
+  };
+
+  /**
+   * Imprime advertencias de los términos
+   * que no pudieron traducirse.
+   */
+  const report = () => {
+    if (unresolved.size) {
+      console.warn(
+        '[TeamSheet][Traducciones no encontradas]',
+        {
+          idiomaSalida: lang,
+          entradas: [...unresolved]
+        }
+      );
+    }
+  };
+
+  return {
+    translate,
+    report
+  };
+}
+
+
 /**
  * Firma discreta en el pie del PDF.
  */
@@ -190,6 +496,14 @@ export async function generateTeamPDF(data) {
   }
 
   let msg, x, y, mygap;
+
+  if (
+    data?.sheet === 'allLanguage' ||
+    data?.lang === 'allLanguage' ||
+    data?.allLanguage === true
+  ) {
+    return generateAllLanguageOTS(data);
+  }
 
   const parsedTeam = Koffing.parse(paste);
 
@@ -353,6 +667,12 @@ export async function generateTeamPDF(data) {
 
     const t = await loadTranslations(lang);
 
+    // Traductor para el idioma seleccionado.
+    // Reconoce nombres recibidos en otros idiomas.
+    const teamSheetTranslator = await createTeamSheetTranslator(lang, t);
+
+    const translateEntry = teamSheetTranslator.translate;
+
     /**
      * FORMATO VACÍO
      */
@@ -465,89 +785,85 @@ export async function generateTeamPDF(data) {
       let moveY = pokeY + 34;
       let moveGapY = 8;
 
-      let nameId = PokeTranslator[pokes[i].name];
-      let abilityId = AbilityTranslator[pokes[i].ability];
-
       /**
-       * NATURALEZA:
-       * Soporta nombre en español o inglés.
+       * TRADUCCIÓN DEL POKÉMON
+       *
+       * Traduce nombres, naturaleza, habilidades,
+       * objetos y movimientos desde cualquiera
+       * de los seis idiomas.
        */
-      const originalNature = pokes[i].nature || 'Serious';
-      const englishNature = resolveNatureName(originalNature);
 
-      let natureId =
-        NaturesTranslator[originalNature] ||
-        NaturesTranslator[englishNature];
+      const originalNature =
+        pokes[i].nature || 'Serious';
 
-      let itemId = 'NOITEM';
+      const englishNature =
+        resolveNatureName(originalNature);
 
-      if (pokes[i].item) {
-        itemId = ItemTranslator[pokes[i].item];
-      }
+      // Naturaleza
+      nature = translateEntry(
+        originalNature,
+        'natures',
+        englishNature
+      );
 
-      nature =
-        (natureId && t.natures[natureId]) ||
-        originalNature;
-
+      // Nivel
       if (pokes[i].level) {
         level = pokes[i].level;
       }
 
+      // IVs
       if (pokes[i].ivs) {
-        for (const [key, value] of Object.entries(pokes[i].ivs)) {
+        for (const [key, value] of Object.entries(
+          pokes[i].ivs
+        )) {
           ivs[key] = value;
         }
       }
 
+      // EVs
       if (pokes[i].evs) {
-        for (const [key, value] of Object.entries(pokes[i].evs)) {
+        for (const [key, value] of Object.entries(
+          pokes[i].evs
+        )) {
           evs[key] = value;
         }
       }
 
+      // Validación del modo paste
       if (inputMode === 'paste') {
         if (!pokedex[pokes[i].name]) {
           throw new Error('ERROR IN PASTE');
         }
       }
 
-      let name = t.pokes[nameId];
+      // Nombre Pokémon
+      const name = translateEntry(
+        pokes[i].name,
+        'pokes'
+      );
 
-      if (name === undefined) {
-        name = pokes[i].name;
-      }
+      // Habilidad
+      const ability = translateEntry(
+        pokes[i].ability,
+        'abilities'
+      );
 
-      let ability = t.abilities[abilityId];
+      // Objeto equipado
+      const item = pokes[i].item
+        ? translateEntry(
+          pokes[i].item,
+          'items'
+        )
+        : 'NO ITEM';
 
-      if (ability === undefined) {
-        ability = pokes[i].ability;
-      }
+      // Movimientos
+      const movs = (pokes[i].moves || []).map(
+        move => translateEntry(
+          move,
+          'moves'
+        )
+      );
 
-      let item = 'NO ITEM';
-
-      if (itemId != 'NOITEM') {
-        item = t.items[itemId];
-      }
-
-      if (item === undefined) {
-        item = pokes[i].item;
-      }
-
-      let movs = [];
-
-      for (
-        let moveIndex = 0;
-        moveIndex < pokes[i].moves.length;
-        moveIndex++
-      ) {
-        let moveId = MoveTranslator[pokes[i].moves[moveIndex]];
-
-        if (moveId === undefined) {
-          movs.push(pokes[i].moves[moveIndex]);
-        } else {
-          movs.push(t.moves[moveId]);
-        }
-      }
 
       /**
        * NOMBRE DEL POKÉMON
@@ -685,6 +1001,8 @@ export async function generateTeamPDF(data) {
         );
       }
     }
+
+    teamSheetTranslator.report();
   }
 
   /**

@@ -386,7 +386,8 @@ import {
   unref,
   watch
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -576,7 +577,7 @@ function isPlayerComplete(player) {
 }
 
 const loadPokemons = async (signal) => {
-  const response = await axios.get(
+  const response = await api.get(
     buildApiUrl('pokemon-seeder'),
     { signal }
   );
@@ -595,7 +596,7 @@ const loadTournamentData = async (signal) => {
     throw new Error('INVALID_TOURNAMENT_ID');
   }
 
-  const response = await axios.get(
+  const response = await api.get(
     buildApiUrl(
       `tournaments/with-standing/${encodeURIComponent(
         tournamentId.value
@@ -644,7 +645,7 @@ const initializeView = async () => {
     if (
       error?.name === 'CanceledError' ||
       error?.name === 'AbortError' ||
-      axios.isCancel?.(error)
+      api.isCancel?.(error)
     ) {
       return;
     }
@@ -946,7 +947,7 @@ const saveTop = async () => {
       players: createPayloadPlayers()
     };
 
-    await axios.post(
+    await api.post(
       buildApiUrl('tournament-top-players/bulk'),
       payload
     );

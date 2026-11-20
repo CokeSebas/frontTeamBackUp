@@ -600,7 +600,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -778,7 +779,7 @@ const loadUsers = async () => {
   loadController = currentController;
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('users'),
       {
         headers: getAuthHeaders(),
@@ -944,7 +945,7 @@ const saveUser = async (user) => {
   const payload = createUserPayload(user);
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl(`users/edit/${user.id}`),
       payload,
       {

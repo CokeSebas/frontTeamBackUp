@@ -389,7 +389,8 @@ import {
   watch
 } from 'vue';
 import { useI18n } from 'vue-i18n';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 
 import Paginator from '@/components/AppPaginator.vue';
@@ -657,7 +658,7 @@ const loadPokemons = async () => {
   loadError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('pokemon'),
       {
         signal: controller.signal
@@ -711,7 +712,7 @@ const loadSubFormats = async () => {
   subFormatsError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('subformats'),
       {
         signal: controller.signal

@@ -197,7 +197,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -393,7 +394,7 @@ const resendVerificationEmail = async () => {
   resendMessage.value = '';
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl('users/resend-verification-email'),
       { email: normalizedEmail.value }
     );
@@ -440,7 +441,7 @@ const login = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl('users/login'),
       {
         email: normalizedEmail.value,

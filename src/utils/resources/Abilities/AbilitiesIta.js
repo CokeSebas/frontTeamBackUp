@@ -108,7 +108,7 @@ var abilitiesIta = {
     "107": "Presagio",
     "108": "Premonizione",
     "109": "Imprudenza",
-    "110": "Lentifum\u00e9",
+    "110": "Lentifumé",
     "111": "Filtro",
     "112": "Lentoinizio",
     "113": "Nervisaldi",

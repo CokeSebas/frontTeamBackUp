@@ -11,12 +11,12 @@ var typesFre = {
     "9": "Feu",
     "10": "Eau",
     "11": "Plante",
-    "12": "\u00c9lectrik",
+    "12": "Électrik",
     "13": "Psy",
     "14": "Glace",
     "15": "Dragon",
-    "16": "T\u00e9n\u00e8bres",
-    "17": "F\u00e9e",
+    "16": "Tén\u00e8bres",
+    "17": "Fée",
     "99": "Stellaire"
 }
 export default typesFre;

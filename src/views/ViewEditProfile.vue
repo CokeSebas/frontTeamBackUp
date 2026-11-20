@@ -536,7 +536,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { jwtDecode } from 'jwt-decode';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
@@ -809,7 +810,7 @@ const loadProfile = async () => {
   loadController = controller;
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(`users/${currentUserId}`),
       {
         headers: getAuthHeaders(),
@@ -931,7 +932,7 @@ const saveChanges = async () => {
   const payload = createProfilePayload();
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl(`users/edit/${currentUserId}`),
       payload,
       {
@@ -1042,7 +1043,7 @@ const changePassword = async () => {
   passwordController = controller;
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl(`users/edit/password/${currentUserId}`),
       {
         currentPassword: currentPassword.value,

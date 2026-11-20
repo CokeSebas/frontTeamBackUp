@@ -1,4 +1,5 @@
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 
 export async function trackAppEvent(apiUrl, datos) {
   console.log('trackAppEvent called with:', datos);
@@ -13,7 +14,7 @@ export async function trackAppEvent(apiUrl, datos) {
 
 
   try {
-    await axios.post(`${apiUrl}app-events`, {
+    await api.post(`${apiUrl}app-events`, {
       eventType: params.eventType,
       teamName: params.teamName,
       actionType: params.actionType,

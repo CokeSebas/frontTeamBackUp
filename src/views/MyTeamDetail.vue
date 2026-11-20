@@ -128,7 +128,7 @@
                   </div>
 
                   <div v-if="pokemon.evs">
-                    <dt>EVs</dt>
+                    <dt>SPs</dt>
                     <dd>{{ pokemon.evs }}</dd>
                   </div>
 
@@ -297,7 +297,8 @@
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 import ShareButtons from '../components/ShareButtons.vue';
@@ -434,13 +435,18 @@ export default {
       this.isLoading = true;
       this.error = '';
 
+      console.log(localStorage.getItem('token'));
+
       try {
-        const response = await axios.get(
+        const response = await api.get(
           this.buildApiUrl(
-            `teams/${encodeURIComponent(teamId)}`
+            `teams/team-user/${encodeURIComponent(teamId)}`
           ),
           {
-            signal: controller.signal
+            signal: controller.signal,
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            },
           }
         );
 

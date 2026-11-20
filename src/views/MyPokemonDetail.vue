@@ -128,7 +128,7 @@
                     v-if="pokemon.evs"
                     class="stat-row"
                   >
-                    <dt>EVs</dt>
+                    <dt>SPs</dt>
                     <dd>{{ pokemon.evs }}</dd>
                   </div>
 
@@ -188,7 +188,7 @@
                 placeholder="Pokémon @ Item
 Ability: Ability
 Tera Type: Normal
-EVs: 100 HP / 100 Atk / 100 Def / 100 SpA / 100 SpD / 100 Spe
+SPs: 10 HP / 10 Atk / 10 Def / 10 SpA / 10 SpD / 10 Spe
 Timid Nature
 IVs: 0 Atk
 - Mov1
@@ -364,7 +364,8 @@ IVs: 0 Atk
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
@@ -557,7 +558,7 @@ export default {
       this.imageError = false;
 
       try {
-        const response = await axios.get(
+        const response = await api.get(
           this.buildApiUrl(
             `pokemon/poke-user/${encodeURIComponent(pokemonId)}`
           ),
@@ -818,7 +819,7 @@ export default {
       };
 
       try {
-        const response = await axios.post(
+        const response = await api.post(
           this.buildApiUrl(
             `pokemon/edit/${encodeURIComponent(this.id)}`
           ),

@@ -154,7 +154,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
@@ -309,7 +310,7 @@ const loadLatestRound = async () => {
   requestController = controller;
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(
         `tournament-rounds/latest-round/${tournamentId.value}`
       ),

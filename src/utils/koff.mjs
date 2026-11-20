@@ -75,7 +75,7 @@ var Pokemon = class {
     }
     if (this.evs) {
       const evs = this.evs;
-      str += `EVs: ` + POKEMON_STAT_NAMES.filter(function(prop) {
+      str += `SPs: ` + POKEMON_STAT_NAMES.filter(function(prop) {
         return !isNaN(evs[prop.toLowerCase()]);
       }).map(function(prop) {
         const val = evs[prop.toLowerCase()];

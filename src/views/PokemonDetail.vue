@@ -127,7 +127,7 @@
                   v-if="pokemon.evs"
                   class="stat-row"
                 >
-                  <dt>EVs</dt>
+                  <dt>SPs</dt>
                   <dd>{{ pokemon.evs }}</dd>
                 </div>
 
@@ -248,7 +248,8 @@
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 
@@ -411,7 +412,7 @@ export default {
       this.imageError = false;
 
       try {
-        const response = await axios.get(
+        const response = await api.get(
           this.buildApiUrl(
             `pokemon/${encodeURIComponent(pokemonId)}`
           ),

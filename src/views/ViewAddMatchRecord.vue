@@ -332,7 +332,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { useRouter } from 'vue-router';
 import { jwtDecode } from 'jwt-decode';
@@ -535,7 +536,7 @@ const normalizePokemonList = (data) => {
 };
 
 const loadPokemons = async () => {
-  const response = await axios.get(
+  const response = await api.get(
     buildApiUrl('pokemon-seeder')
   );
 
@@ -862,7 +863,7 @@ const saveAll = async () => {
       )
     };
 
-    await axios.post(
+    await api.post(
       buildApiUrl('matches/bulk'),
       payload,
       {

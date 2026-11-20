@@ -223,7 +223,8 @@
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";
@@ -358,8 +359,8 @@ export default {
       this.loadError = '';
 
       const [teamsResult, subFormatsResult] = await Promise.allSettled([
-        axios.get(this.buildApiUrl('teams/')),
-        axios.get(this.buildApiUrl('subformats'))
+        api.get(this.buildApiUrl('teams/')),
+        api.get(this.buildApiUrl('subformats'))
       ]);
 
       if (teamsResult.status === 'fulfilled') {

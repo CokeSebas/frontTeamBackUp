@@ -147,7 +147,8 @@
 </template>
 
 <script setup>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import {
   computed,
   inject,
@@ -255,7 +256,7 @@ async function verifyAccount() {
   errorDetail.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('users/verify-account'),
       {
         params: { token: token.value },
@@ -284,7 +285,7 @@ async function verifyAccount() {
   } catch (error) {
 
     if (
-      axios.isCancel(error) ||
+      api.isCancel(error) ||
       error?.code === 'ERR_CANCELED'
     ) {
       return;
@@ -337,7 +338,7 @@ async function resendVerificationEmail() {
 
   try {
 
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl('users/resend-verification-email'),
       {
         email: resendEmail.value.trim().toLowerCase()

@@ -265,13 +265,14 @@
 
 <script setup>
   import { computed, inject, ref, unref, onMounted } from 'vue'
-  import axios from 'axios';
+  //import axios from 'axios';
   import moment from 'moment';
 
   import { useRouter } from 'vue-router'
   import { useI18n } from 'vue-i18n'
   import { useAuthStore } from '@/stores/authStore'
   import logo from '@/assets/pokecircuit.png'
+  import api from '@/services/api';
 
   const router = useRouter()
   const authStore = useAuthStore()
@@ -282,7 +283,7 @@
   const sunIcon = inject('sunIcon', '')
   const moonIcon = inject('moonIcon', '')
   const unowIcon = inject('unowIcon', '')
-  const notificationIcon = inject('notificacionIcon', '')
+  const notificationIcon = inject('notificacionIcon', '');
 
   const logoSrc = logo;
 
@@ -296,7 +297,7 @@
 
   async function loadNotifications() {
     try {
-      const { data } = await axios.get(`${apiUrl}notification`)
+      const { data } = await api.get(`${apiUrl}notification`)
 
       notifications.value = data.map(notification => ({
         id: notification.textId,

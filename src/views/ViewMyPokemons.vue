@@ -414,7 +414,8 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
 
@@ -733,7 +734,7 @@ const loadPokemons = async () => {
   loadError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(`pokemon/pokes-user/${session.userId}`),
       {
         headers: {
@@ -801,7 +802,7 @@ const loadSubFormats = async () => {
   subFormatsError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('subformats'),
       {
         signal: controller.signal

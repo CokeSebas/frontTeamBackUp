@@ -11,10 +11,10 @@ var typesEs = {
     "9": "Fuego",
     "10": "Agua",
     "11": "Planta",
-    "12": "El\u00e9ctrico",
-    "13": "Ps\u00edquico",
+    "12": "Eléctrico",
+    "13": "Psíquico",
     "14": "Hielo",
-    "15": "Drag\u00f3n",
+    "15": "Dragón",
     "16": "Siniestro",
     "17": "Hada",
     "99": "Astral"

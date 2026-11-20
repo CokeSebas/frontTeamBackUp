@@ -314,7 +314,8 @@
 </template>
 
 <script>
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Paginator from '@/components/AppPaginator.vue';
 
 export default {
@@ -430,7 +431,7 @@ export default {
       this.errorMessage = '';
 
       try {
-        const response = await axios.get(this.buildApiUrl('tournaments'));
+        const response = await api.get(this.buildApiUrl('tournaments'));
 
         if (currentRequestId !== this.requestId) {
           return;

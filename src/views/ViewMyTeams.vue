@@ -327,7 +327,8 @@ import {
   unref,
   watch
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import { jwtDecode } from 'jwt-decode';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -640,7 +641,7 @@ const loadTeams = async () => {
   sessionError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(`teams/teams-user/${session.userId}`),
       {
         headers: {
@@ -692,7 +693,7 @@ const loadSubFormats = async () => {
   subFormatsError.value = '';
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('subformats'),
       {
         signal: controller.signal

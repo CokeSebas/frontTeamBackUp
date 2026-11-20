@@ -456,7 +456,8 @@ import {
   ref,
   unref
 } from 'vue';
-import axios from 'axios';
+//import axios from 'axios';
+import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { jwtDecode } from 'jwt-decode';
 import { useHead } from '@vueuse/head';
@@ -685,7 +686,7 @@ const fetchFormats = async () => {
   formatsController = new AbortController();
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('formats'),
       {
         signal: formatsController.signal
@@ -728,7 +729,7 @@ const getSubFormats = async () => {
   subFormatsController = new AbortController();
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl('subformats'),
       {
         signal: subFormatsController.signal
@@ -933,7 +934,7 @@ const saveTeam = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await axios.post(
+    const response = await api.post(
       buildApiUrl('teams'),
       createPayload(userId),
       {

@@ -177,7 +177,8 @@
 <script setup>
 import { computed, inject, nextTick, onMounted, ref, unref } from 'vue'
 import { useRoute } from 'vue-router'
-import axios from 'axios'
+//import axios from 'axios'
+import api from '@/services/api';
 import html2canvas from 'html2canvas'
 import Swal from 'sweetalert2'
 
@@ -270,7 +271,7 @@ const loadTopPlayers = async () => {
   }
 
   try {
-    const response = await axios.get(
+    const response = await api.get(
       buildApiUrl(`tournament-top-players/tops/${encodeURIComponent(idTorneo.value)}`)
     )
 
