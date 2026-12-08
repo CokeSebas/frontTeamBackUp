@@ -1,6 +1,6 @@
 <template>
   <main
-    class="create-pokemon-page"
+    class="create-pokemon-page pc-theme-create-form"
     :class="{ 'theme-dark': isDark }"
   >
     <div class="pokemon-container">
@@ -95,9 +95,7 @@
                 "
                 placeholder="Pokémon @ Item
 Ability: Ability
-Tera Type: Normal
 SPs: 10 HP / 10 Atk / 10 Def / 10 SpA / 10 SpD / 10 Spe
-Timid Nature
 IVs: 0 Atk
 - Move 1
 - Move 2
@@ -759,25 +757,10 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/create-form.css"></style>
+
 <style scoped>
 .create-pokemon-page {
-  --page-bg: #f3f6f5;
-  --surface: #ffffff;
-  --surface-muted: #f3f6f5;
-  --surface-accent: #f5fbf7;
-  --text-primary: #1f2a25;
-  --text-secondary: #647068;
-  --border-color: #dce4df;
-  --input-border: #cad6cf;
-  --accent: #198754;
-  --accent-strong: #126b42;
-  --accent-soft: rgba(25, 135, 84, 0.12);
-  --accent-border: rgba(25, 135, 84, 0.42);
-  --accent-glow: rgba(25, 135, 84, 0.22);
-  --danger: #c92a2a;
-  --danger-soft: rgba(201, 42, 42, 0.08);
-  --shadow: 0 16px 40px rgba(25, 50, 37, 0.08);
-
   min-height: 100dvh;
   padding: clamp(1rem, 3vw, 2.5rem) 0;
   background:
@@ -793,25 +776,6 @@ onBeforeUnmount(() => {
     ),
     var(--page-bg);
   color: var(--text-primary);
-}
-
-.create-pokemon-page.theme-dark {
-  --page-bg: #101412;
-  --surface: #19201c;
-  --surface-muted: #222b26;
-  --surface-accent: #1c2821;
-  --text-primary: #eef5f1;
-  --text-secondary: #aab8b0;
-  --border-color: #334139;
-  --input-border: #435248;
-  --accent: #37be78;
-  --accent-strong: #5bd68f;
-  --accent-soft: rgba(55, 190, 120, 0.14);
-  --accent-border: rgba(55, 190, 120, 0.48);
-  --accent-glow: rgba(55, 190, 120, 0.2);
-  --danger: #ff8787;
-  --danger-soft: rgba(255, 135, 135, 0.1);
-  --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
 }
 
 .create-pokemon-page,
@@ -845,132 +809,9 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.page-header__kicker {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2rem;
-  margin-bottom: 0.75rem;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--accent-border);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.76rem;
-  font-weight: 900;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.page-header h1 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: clamp(1.8rem, 4vw, 2.65rem);
-  font-weight: 850;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.page-header__description {
-  max-width: 42rem;
-  margin: 0.8rem auto 0;
-  color: var(--text-secondary);
-  line-height: 1.65;
-  text-wrap: balance;
-}
-
-.page-header__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-  margin-top: 1.1rem;
-}
-
-.page-header__meta span {
-  padding: 0.32rem 0.65rem;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--surface-muted);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 750;
-}
-
 .pokemon-form {
   width: 100%;
   padding: clamp(1rem, 3vw, 2rem);
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.field-group {
-  min-width: 0;
-}
-
-.full-width {
-  grid-column: 1 / -1;
-}
-
-.field-group label,
-.public-label {
-  display: block;
-  margin-bottom: 0.45rem;
-  color: var(--text-primary);
-  font-weight: 800;
-  line-height: 1.35;
-}
-
-.form-control {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: 3rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--input-border);
-  border-radius: 0.75rem;
-  outline: none;
-  background: var(--surface-muted);
-  color: var(--text-primary);
-  font: inherit;
-  line-height: 1.45;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
-}
-
-textarea.form-control {
-  resize: vertical;
-}
-
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.78;
-}
-
-.form-control:hover:not(:disabled) {
-  border-color: var(--accent-border);
-}
-
-.form-control:focus {
-  border-color: var(--accent);
-  background: var(--surface);
-  box-shadow: 0 0 0 0.22rem var(--accent-soft);
-}
-
-.form-control.is-invalid {
-  border-color: var(--danger);
-  box-shadow: 0 0 0 0.18rem var(--danger-soft);
-}
-
-.form-control:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
 }
 
 .create-pokemon-page.theme-dark select.form-control {
@@ -1005,141 +846,6 @@ textarea.form-control {
   background: var(--surface);
 }
 
-.select-row {
-  display: flex;
-  gap: 0.65rem;
-  align-items: stretch;
-}
-
-.select-row .form-control {
-  min-width: 0;
-  flex: 1;
-}
-
-.retry-button {
-  min-height: 3rem;
-  padding: 0.65rem 0.95rem;
-  border: 1px solid var(--accent);
-  border-radius: 0.75rem;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease,
-    transform 150ms ease;
-}
-
-.retry-button:hover:not(:disabled) {
-  background: var(--accent-soft);
-  transform: translateY(-1px);
-}
-
-.retry-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
-}
-
-.public-field {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem;
-  border: 1px solid var(--accent-border);
-  border-radius: 0.9rem;
-  background:
-    linear-gradient(
-      145deg,
-      var(--accent-soft),
-      transparent 70%
-    ),
-    var(--surface-accent);
-}
-
-.public-label {
-  margin: 0;
-}
-
-.switch {
-  position: relative;
-  width: 3.25rem;
-  height: 1.75rem;
-  flex: 0 0 3.25rem;
-  cursor: pointer;
-}
-
-.switch input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.slider {
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--input-border);
-  border-radius: 999px;
-  background: var(--surface-muted);
-  transition:
-    background-color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-
-.slider::before {
-  position: absolute;
-  top: 0.19rem;
-  left: 0.2rem;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 25, 19, 0.22);
-  content: "";
-  transition: transform 160ms ease;
-}
-
-.switch input:checked + .slider {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.switch input:checked + .slider::before {
-  transform: translateX(1.43rem);
-}
-
-.switch input:focus-visible + .slider {
-  box-shadow: 0 0 0 0.22rem var(--accent-soft);
-}
-
-.switch input:disabled + .slider {
-  cursor: not-allowed;
-  opacity: 0.62;
-}
-
-.field-error {
-  margin: 0.4rem 0 0;
-  color: var(--danger);
-  font-size: 0.86rem;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
-.form-error {
-  margin: 1.1rem 0 0;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--danger);
-  border-radius: 0.75rem;
-  background: var(--danger-soft);
-  color: var(--danger);
-  font-weight: 750;
-  text-align: center;
-}
-
 .submit-button {
   display: inline-flex;
   width: 100%;
@@ -1166,41 +872,6 @@ textarea.form-control {
     filter 140ms ease,
     transform 140ms ease,
     box-shadow 140ms ease;
-}
-
-.submit-button:hover:not(:disabled) {
-  filter: brightness(1.04);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px var(--accent-glow);
-}
-
-.submit-button:focus-visible,
-.retry-button:focus-visible,
-.form-control:focus-visible {
-  outline: 3px solid var(--accent-soft);
-  outline-offset: 3px;
-}
-
-.submit-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.62;
-  box-shadow: none;
-}
-
-.button-spinner {
-  display: inline-block;
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 3px solid currentColor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (max-width: 767.98px) {

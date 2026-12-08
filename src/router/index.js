@@ -159,8 +159,8 @@ const routes = [
     meta: {
       title: i18n.global.t('createAccount'),
       breadcrumb: {
-        text: 'Home',
-        link: '/',
+        text: i18n.global.t('login'),
+        link: '/login',
       },
       themeColor: 'neutral',
     },
@@ -203,7 +203,7 @@ const routes = [
       title: i18n.global.t('myPokemons'),
       breadcrumb: {
         text: i18n.global.t('profile'),
-        link: 'back',
+        link: '/perfil',
       },
       themeColor: 'green'
     },
@@ -247,7 +247,7 @@ const routes = [
       title: i18n.global.t('myTeams'),
       breadcrumb: {
         text: i18n.global.t('profile'),
-        link: 'back',
+        link: '/perfil',
       },
       themeColor: 'green'
     },
@@ -305,7 +305,7 @@ const routes = [
       title: i18n.global.t('teamSheetSection.title'),
       breadcrumb: {
         text: i18n.global.t('teams'),
-        link: 'back',
+        link: '/vgc/teams',
       },
       themeColor: 'blue'
     }
@@ -319,7 +319,7 @@ const routes = [
       title: i18n.global.t('teamSheetSection.title'),
       breadcrumb: {
         text: i18n.global.t('teams'),
-        link: 'back',
+        link: '/vgc/teams',
       },
       themeColor: 'blue'
     }
@@ -333,7 +333,7 @@ const routes = [
       title: i18n.global.t('matchRecordSection.title'),
       breadcrumb: {
         text: 'Home',
-        link: 'back',
+        link: '/',
       },
       themeColor: 'purple'
     }
@@ -353,6 +353,10 @@ const routes = [
     component: ViewForgotPassword,
     meta: {
       title: i18n.global.t('forgotMyPassword'),
+      breadcrumb: {
+        text: i18n.global.t('login'),
+        link: '/login',
+      },
       themeColor: 'neutral',
     }
   },
@@ -436,7 +440,7 @@ const routes = [
       title: i18n.global.t('seeTournaments'),
       breadcrumb: {
         text: i18n.global.t('seeTournaments'),
-        link: 'back',
+        link: '/tournament/ver-torneos',
       },
       themeColor: 'purple',
     }

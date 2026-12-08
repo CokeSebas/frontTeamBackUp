@@ -1,10 +1,11 @@
 <template>
-  <Teleport to="body">
+  <Teleport to=".app-layout">
     <Transition name="scroll-button">
       <button
         v-if="isVisible"
         type="button"
         class="scroll-top-button"
+        :class="{ 'scroll-top-button--dark': mode === 'dark' }"
         aria-label="Volver al inicio de la página"
         title="Volver arriba"
         @click="scrollToTop"
@@ -28,8 +29,9 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { inject, onBeforeUnmount, onMounted, ref } from 'vue';
 
+const mode = inject('mode', ref('light'));
 const isVisible = ref(false);
 
 const updateVisibility = () => {
@@ -72,33 +74,25 @@ onBeforeUnmount(() => {
   height: 48px;
   padding: 0;
 
-  color: #ffffff;
+  color: var(--layout-accent-strong, #252a31);
 
-  /*
-   * Color negro fijo, independiente del tema
-   * green, purple, blue, yellow o neutral.
-   */
-  background:
-    linear-gradient(
-      145deg,
-      #25252c,
-      #101014
-    );
+  background: #ffffff;
 
   border:
     1px solid
-    rgba(255, 255, 255, 0.16);
+    rgba(37, 42, 49, 0.18);
 
   border-radius: 50%;
 
   box-shadow:
-    0 10px 26px rgba(0, 0, 0, 0.32),
-    0 3px 8px rgba(0, 0, 0, 0.22);
+    0 10px 26px rgba(0, 0, 0, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.1);
 
   cursor: pointer;
 
   transition:
     transform 160ms ease,
+    color 180ms ease,
     background 180ms ease,
     border-color 180ms ease,
     box-shadow 180ms ease,
@@ -113,19 +107,14 @@ onBeforeUnmount(() => {
 .scroll-top-button:hover {
   transform: translateY(-3px);
 
-  background:
-    linear-gradient(
-      145deg,
-      #34343d,
-      #18181e
-    );
+  background: #ffffff;
 
   border-color:
-    rgba(255, 255, 255, 0.24);
+    rgba(37, 42, 49, 0.28);
 
   box-shadow:
-    0 14px 32px rgba(0, 0, 0, 0.4),
-    0 4px 10px rgba(0, 0, 0, 0.26);
+    0 14px 32px rgba(0, 0, 0, 0.2),
+    0 4px 10px rgba(0, 0, 0, 0.12);
 
   filter: brightness(1.04);
 }
@@ -149,18 +138,10 @@ onBeforeUnmount(() => {
  * con una pequeña variación para distinguirlo
  * del fondo general.
  */
-:global(.dark) .scroll-top-button,
-:global(.theme-dark) .scroll-top-button,
-:global(body.dark) .scroll-top-button,
-:global(html.dark) .scroll-top-button {
-  color: #ffffff;
+.scroll-top-button--dark {
+  color: var(--layout-accent-bright, #8b95a3);
 
-  background:
-    linear-gradient(
-      145deg,
-      #2a2a31,
-      #121216
-    );
+  background: #000000;
 
   border-color:
     rgba(255, 255, 255, 0.18);
@@ -170,16 +151,8 @@ onBeforeUnmount(() => {
     0 0 16px rgba(255, 255, 255, 0.035);
 }
 
-:global(.dark) .scroll-top-button:hover,
-:global(.theme-dark) .scroll-top-button:hover,
-:global(body.dark) .scroll-top-button:hover,
-:global(html.dark) .scroll-top-button:hover {
-  background:
-    linear-gradient(
-      145deg,
-      #3a3a43,
-      #1b1b21
-    );
+.scroll-top-button--dark:hover {
+  background: #000000;
 
   box-shadow:
     0 14px 34px rgba(0, 0, 0, 0.52),

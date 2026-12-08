@@ -1,6 +1,6 @@
 <template>
   <main
-    class="tournament-page"
+    class="tournament-page pc-theme-tournament-form"
     :class="{ 'theme-dark': isDark }"
     :data-bs-theme="isDark ? 'dark' : 'light'"
   >
@@ -816,23 +816,10 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/tournament-form.css"></style>
+
 <style scoped>
 .tournament-page {
-  --electric-blue: #0066ff;
-  --electric-blue-strong: #004de6;
-  --electric-blue-soft: #e9f2ff;
-  --electric-cyan: #00a6ff;
-  --page-bg: #f4f8ff;
-  --surface: #ffffff;
-  --surface-secondary: #f7f9fc;
-  --surface-hover: #eef5ff;
-  --text-primary: #101828;
-  --text-secondary: #667085;
-  --border-color: #dce6f3;
-  --shadow-soft: 0 14px 38px rgba(0, 65, 170, 0.09);
-  --shadow-card: 0 8px 24px rgba(16, 24, 40, 0.08);
-  --focus-ring: 0 0 0 4px rgba(0, 102, 255, 0.18);
-
   min-height: 100%;
   padding: 30px 16px 44px;
   color: var(--text-primary);
@@ -842,28 +829,9 @@ onBeforeUnmount(() => {
 }
 
 .tournament-page.theme-dark {
-  --electric-blue: #3b82ff;
-  --electric-blue-strong: #1f6fff;
-  --electric-blue-soft: rgba(59, 130, 255, 0.15);
-  --page-bg: #070d1a;
-  --surface: #101827;
-  --surface-secondary: #151f31;
-  --surface-hover: #172a46;
-  --text-primary: #f8fafc;
-  --text-secondary: #aab7ca;
-  --border-color: #253553;
-  --shadow-soft: 0 18px 46px rgba(0, 0, 0, 0.32);
-  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
-  --focus-ring: 0 0 0 4px rgba(59, 130, 255, 0.28);
-
   background:
     radial-gradient(circle at top right, rgba(0, 102, 255, 0.2), transparent 34rem),
     linear-gradient(180deg, #0a1221 0%, var(--page-bg) 100%);
-}
-
-.tournament-page,
-.tournament-page * {
-  box-sizing: border-box;
 }
 
 .tournament-shell {
@@ -890,36 +858,10 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-soft);
 }
 
-.hero-card::after {
-  position: absolute;
-  right: -70px;
-  bottom: -100px;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(0, 166, 255, 0.25) 0%,
-    rgba(0, 102, 255, 0.05) 48%,
-    transparent 70%
-  );
-  content: '';
-  pointer-events: none;
-}
-
 .hero-copy {
   position: relative;
   z-index: 1;
   max-width: 780px;
-}
-
-.hero-eyebrow,
-.section-kicker {
-  display: inline-block;
-  color: var(--electric-blue);
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
 }
 
 .hero-title {
@@ -940,38 +882,6 @@ onBeforeUnmount(() => {
   line-height: 1.7;
 }
 
-.hero-counter {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  flex: 0 0 170px;
-  min-height: 132px;
-  place-items: center;
-  align-content: center;
-  padding: 20px;
-  border: 1px solid rgba(0, 102, 255, 0.22);
-  border-radius: 22px;
-  color: var(--electric-blue);
-  background: linear-gradient(
-    145deg,
-    var(--electric-blue-soft),
-    rgba(0, 166, 255, 0.08)
-  );
-  text-align: center;
-}
-
-.hero-counter strong {
-  font-size: 2.55rem;
-  line-height: 1;
-}
-
-.hero-counter span {
-  margin-top: 8px;
-  color: var(--text-secondary);
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(330px, 0.76fr) minmax(0, 1.24fr);
@@ -990,14 +900,6 @@ onBeforeUnmount(() => {
 .create-card {
   position: sticky;
   top: 18px;
-}
-
-.section-heading {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 22px;
 }
 
 .section-heading h2 {
@@ -1025,10 +927,6 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-}
-
-.field-group {
-  min-width: 0;
 }
 
 .field-full {
@@ -1070,11 +968,6 @@ onBeforeUnmount(() => {
     background-color 160ms ease;
 }
 
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.72;
-}
-
 .form-control:focus {
   border-color: var(--electric-blue);
   background: var(--surface);
@@ -1086,30 +979,11 @@ onBeforeUnmount(() => {
   opacity: 0.68;
 }
 
-select.form-control {
-  cursor: pointer;
-}
-
-select.form-control option {
-  color: var(--text-primary);
-  background: var(--surface);
-}
-
 .form-message {
   margin: 0;
   padding: 0.8rem 0.95rem;
   border-radius: 12px;
   font-weight: 700;
-}
-
-.error-message {
-  border: 1px solid rgba(220, 53, 69, 0.42);
-  color: #b42318;
-  background: rgba(220, 53, 69, 0.08);
-}
-
-.theme-dark .error-message {
-  color: #ff9b9b;
 }
 
 .form-actions {
@@ -1279,13 +1153,6 @@ select.form-control option {
 
 .empty-icon {
   font-size: 1.8rem;
-}
-
-.loading-image {
-  display: block;
-  /*max-width: min(100%, 220px);*/
-  height: auto;
-  object-fit: contain;
 }
 
 .loading-spinner {

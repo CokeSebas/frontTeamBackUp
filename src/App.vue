@@ -5,7 +5,7 @@
     :data-page-theme="pageTheme"
   >
     <AppNavbar />
-    <!--<MyAppBreadcrumbs />-->
+    <MyAppBreadcrumbs />
     <router-view />
     <Footer />
     <ScrollToTopButton />
@@ -17,7 +17,7 @@ import { computed, provide, ref, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
 
 import AppNavbar from './components/AppNavbar.vue';
-//import MyAppBreadcrumbs from './components/AppBreadcrumbs.vue';
+import MyAppBreadcrumbs from './components/AppBreadcrumbs.vue';
 import Footer from './components/AppFooter.vue';
 import ScrollToTopButton from './components/ScrollToTopButton.vue';
 
@@ -43,7 +43,7 @@ export default {
 
   components: {
     AppNavbar,
-    //MyAppBreadcrumbs,
+    MyAppBreadcrumbs,
     Footer,
     ScrollToTopButton
   },
@@ -59,6 +59,22 @@ export default {
   setup() {
     const route = useRoute();
     const mode = ref('light');
+    const teamBreadcrumb = ref(null);
+    const pokemonBreadcrumb = ref(null);
+    const tournamentBreadcrumb = ref(null);
+
+    provide('teamBreadcrumb', teamBreadcrumb);
+    provide('setTeamBreadcrumb', (id, name) => {
+      teamBreadcrumb.value = { id: String(id), name };
+    });
+    provide('pokemonBreadcrumb', pokemonBreadcrumb);
+    provide('setPokemonBreadcrumb', (id, name) => {
+      pokemonBreadcrumb.value = { id: String(id), name };
+    });
+    provide('tournamentBreadcrumb', tournamentBreadcrumb);
+    provide('setTournamentBreadcrumb', (id, name) => {
+      tournamentBreadcrumb.value = { id: String(id), name };
+    });
 
     const applyModeToDocument = (selectedMode) => {
       document.body.setAttribute('data-theme', selectedMode);
@@ -176,6 +192,13 @@ export default {
     color: #ffffff;
   }
 
+  @media (max-width: 768px) {
+    img[src='https://i.pinimg.com/originals/c3/ef/e3/c3efe3c72dc3a0d598735ca29822e80a.gif'] {
+      max-width: min(100%, calc(100vw - 2rem));
+      height: auto;
+    }
+  }
+
   .router-view {
     padding: 20px;
   }
@@ -195,10 +218,10 @@ export default {
     --layout-accent-border: rgba(75, 85, 99, 0.28);
     --layout-accent-glow: rgba(0, 0, 0, 0.18);
 
-    --layout-navbar-start: #17171d;
-    --layout-navbar-end: #101014;
-    --layout-footer-start: #101014;
-    --layout-footer-end: #17171d;
+    --layout-navbar-start: #f8f9fa;
+    --layout-navbar-end: #f1f3f5;
+    --layout-footer-start: #f1f3f5;
+    --layout-footer-end: #f8f9fa;
 
     display: flex;
     min-height: 100dvh;
@@ -207,20 +230,6 @@ export default {
     transition:
       background-color 250ms ease,
       color 250ms ease;
-  }
-
-  .app-layout[data-page-theme='neutral'] {
-    --layout-accent: #4b5563;
-    --layout-accent-strong: #252a31;
-    --layout-accent-bright: #8b95a3;
-    --layout-accent-soft: rgba(75, 85, 99, 0.14);
-    --layout-accent-border: rgba(75, 85, 99, 0.28);
-    --layout-accent-glow: rgba(0, 0, 0, 0.18);
-
-    --layout-navbar-start: #17171d;
-    --layout-navbar-end: #101014;
-    --layout-footer-start: #101014;
-    --layout-footer-end: #17171d;
   }
 
   /* =====================================================

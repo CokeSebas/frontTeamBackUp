@@ -191,6 +191,7 @@ const apiUrl = inject('apiUrl', '')
 const gifLoading = inject('gifLoading', '')
 const sunIcon = inject('sunIcon', '')
 const moonIcon = inject('moonIcon', '')
+const setTournamentBreadcrumb = inject('setTournamentBreadcrumb', () => {})
 
 const route = useRoute()
 const idTorneo = computed(() => String(route.params.id_torneo ?? '').trim())
@@ -259,6 +260,7 @@ const trackAppEventSafely = async (eventData) => {
 }
 
 const loadTopPlayers = async () => {
+  const tournamentId = idTorneo.value
   loading.value = true
   errorMessage.value = ''
   topPlayers.value = []
@@ -272,12 +274,15 @@ const loadTopPlayers = async () => {
 
   try {
     const response = await api.get(
-      buildApiUrl(`tournament-top-players/tops/${encodeURIComponent(idTorneo.value)}`)
+      buildApiUrl(`tournament-top-players/tops/${encodeURIComponent(tournamentId)}`)
     )
 
     const players = Array.isArray(response.data) ? response.data : []
     topPlayers.value = players
     tournamentTop.value = players[0]?.tournament ?? null
+    if (idTorneo.value === tournamentId) {
+      setTournamentBreadcrumb(tournamentId, tournamentTop.value?.nombre || tournamentTop.value?.name)
+    }
 
     if (players.length > 0) {
       void registerAnalyticsEvent(
@@ -311,8 +316,8 @@ const orderedPokemons = (pokemons) => {
     .sort((pokemonA, pokemonB) => {
       const slotA = Number(pokemonA?.slot ?? Number.MAX_SAFE_INTEGER)
       const slotB = Number(pokemonB?.slot ?? Number.MAX_SAFE_INTEGER)
-      //return slotA - slotB
-      return slotB - slotA
+      return slotA - slotB
+      //return slotB - slotA
     })
 }
 
@@ -661,6 +666,11 @@ onMounted(loadTopPlayers)
 }
 
 .tournament-card.is-capturing {
+  box-shadow: none;
+}
+
+/* html2canvas puede recortar la sombra del primer puesto sobre la tarjeta. */
+.is-capturing .player-card {
   box-shadow: none;
 }
 

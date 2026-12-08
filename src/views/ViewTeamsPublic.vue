@@ -1,7 +1,7 @@
 <!-- src/views/ViewTeamsPublic.vue -->
 <template>
   <main
-    class="teams-page"
+    class="teams-page pc-theme-team-list"
     :class="{ 'teams-page--dark': mode === 'dark' }"
   >
     <div class="container py-4 py-lg-5">
@@ -37,6 +37,7 @@
                 v-model.trim="searchName"
                 type="search"
                 class="form-control"
+                maxlength="100"
                 :placeholder="$t('teamsSeccion.searchTeam')"
                 autocomplete="off"
               >
@@ -73,7 +74,7 @@
               <option
                 v-for="format in subFormats"
                 :key="format.id ?? format.subFormatName"
-                :value="format.subFormatName"
+                :value="format.id"
               >
                 {{ format.subFormatName }}
               </option>
@@ -86,8 +87,8 @@
           class="filters-card__summary"
           aria-live="polite"
         >
-          {{ filteredTeams.length }}
-          {{ filteredTeams.length === 1 ? 'equipo encontrado' : 'equipos encontrados' }}
+          {{ total }}
+          {{ total === 1 ? 'equipo encontrado' : 'equipos encontrados' }}
         </p>
       </section>
 
@@ -211,11 +212,10 @@
         </section>
 
         <Paginator
-          v-if="filteredTeams.length > itemsPerPage"
-          :key="paginatorKey"
-          :items="filteredTeams"
-          :items-per-page="itemsPerPage"
-          @page-changed="handlePageChanged"
+          v-if="total > itemsPerPage"
+          :server-page="page"
+          :server-total-pages="totalPages"
+          @current-page-changed="handlePageChanged"
         />
       </template>
     </div>
@@ -225,6 +225,7 @@
 <script>
 //import axios from 'axios';
 import api from '@/services/api';
+import { useServerPage } from '@/services/useServerPage';
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";
@@ -233,6 +234,10 @@ const POKEMON_FIELDS = ['poke1', 'poke2', 'poke3', 'poke4', 'poke5', 'poke6'];
 
 export default {
   name: 'ViewTeamsPublic',
+
+  setup() {
+    return useServerPage();
+  },
 
   components: {
     Paginator
@@ -262,60 +267,55 @@ export default {
       searchSubFormat: '',
       isLoading: false,
       loadError: '',
-      itemsPerPage: 10
+      itemsPerPage: 10,
+      total: 0,
+      totalPages: 0,
+      requestId: 0,
+      searchTimer: null,
+      lastSearchRequested: ''
     };
   },
 
-  computed: {
-    normalizedSearch() {
-      return this.normalizeText(this.searchName);
+  watch: {
+    routeChange() {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+      this.loadTeams();
     },
-
-    normalizedSubFormat() {
-      return this.normalizeText(this.searchSubFormat);
+    searchName() {
+      const hadPendingSearch = this.searchTimer !== null;
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+      const wasOnAnotherPage = this.page !== 1;
+      this.page = 1;
+      if (this.searchName.length > 0 && this.searchName.length < 4) {
+        if (this.lastSearchRequested || wasOnAnotherPage || hadPendingSearch) this.loadTeams();
+        return;
+      }
+      this.requestId += 1;
+      this.isLoading = true;
+      this.searchTimer = setTimeout(() => {
+        this.searchTimer = null;
+        this.loadTeams();
+      }, 300);
     },
-
-    filteredTeams() {
-      return this.listTeams.filter((team) => {
-        const teamName = this.normalizeText(team?.team_name);
-        const subFormat = this.normalizeText(team?.subFormatName);
-
-        const matchesName = !this.normalizedSearch
-          || teamName.includes(this.normalizedSearch);
-
-        const matchesPokemon = !this.normalizedSearch
-          || this.getPokemonUrls(team).some((url) => (
-            this.normalizeText(this.getPokemonName(url))
-              .includes(this.normalizedSearch)
-          ));
-
-        const matchesSubFormat = !this.normalizedSubFormat
-          || subFormat === this.normalizedSubFormat;
-
-        return (matchesName || matchesPokemon) && matchesSubFormat;
-      });
-    },
-
-    paginatorKey() {
-      return [
-        this.normalizedSearch,
-        this.normalizedSubFormat,
-        this.filteredTeams.length
-      ].join('|');
+    searchSubFormat() {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = null;
+      this.page = 1;
+      this.loadTeams();
     }
   },
 
-  watch: {
-    filteredTeams: {
-      handler(teams) {
-        this.currentItems = teams.slice(0, this.itemsPerPage);
-      },
-      immediate: true
-    }
+  beforeUnmount() {
+    clearTimeout(this.searchTimer);
+    this.requestId += 1;
   },
 
   mounted() {
     this.loadData();
+    this.trackPageVisit();
+    void this.trackAppEventSafely({ userAgent: navigator.userAgent, date: new Date().toISOString(), type: 'list_teams_public', description: 'listado de equipos publicos' });
   },
 
   methods: {
@@ -355,52 +355,45 @@ export default {
     },
 
     async loadData() {
-      this.isLoading = true;
-      this.loadError = '';
+      await Promise.all([this.loadTeams(), this.loadSubFormats()]);
+    },
 
-      const [teamsResult, subFormatsResult] = await Promise.allSettled([
-        api.get(this.buildApiUrl('teams/')),
-        api.get(this.buildApiUrl('subformats'))
-      ]);
-
-      if (teamsResult.status === 'fulfilled') {
-        this.listTeams = this.extractArray(
-          teamsResult.value?.data,
-          'data'
-        );
-      } else {
-        console.error('Error al cargar los equipos:', teamsResult.reason);
-        this.listTeams = [];
-        this.loadError = this.getErrorMessage(
-          teamsResult.reason,
-          'Ocurrió un error al obtener el listado.'
-        );
-      }
-
-      if (subFormatsResult.status === 'fulfilled') {
-        this.subFormats = this.extractArray(
-          subFormatsResult.value?.data,
-          'data'
-        ).filter((format) => format?.subFormatName);
-      } else {
-        console.error(
-          'Error al cargar los subformatos:',
-          subFormatsResult.reason
-        );
+    async loadSubFormats() {
+      try {
+        const response = await api.get(this.buildApiUrl('subformats'));
+        this.subFormats = this.extractArray(response.data, 'data')
+          .filter((format) => format?.id != null && format?.subFormatName);
+      } catch (error) {
+        console.error('Error al cargar los subformatos:', error);
         this.subFormats = [];
       }
+    },
 
-      this.isLoading = false;
-
-      if (teamsResult.status === 'fulfilled') {
-        this.trackPageVisit();
-
-        void this.trackAppEventSafely({
-          userAgent: navigator.userAgent,
-          date: new Date().toISOString(),
-          type: 'list_teams_public',
-          description: 'listado de equipos publicos'
-        });
+    async loadTeams() {
+      const requestId = ++this.requestId;
+      this.isLoading = true;
+      this.loadError = '';
+      try {
+        const params = { page: this.page, limit: this.itemsPerPage };
+        this.lastSearchRequested = this.searchName.length >= 4 ? this.searchName : '';
+        if (this.lastSearchRequested) params.search = this.lastSearchRequested;
+        if (this.searchSubFormat !== '') params.subFormatId = this.searchSubFormat;
+        const response = await api.get(this.buildApiUrl('teams/'), { params });
+        if (requestId !== this.requestId) return;
+        this.currentItems = this.extractArray(response.data, 'data');
+        this.total = response.data.pagination.total;
+        this.totalPages = response.data.pagination.totalPages;
+        if (this.totalPages > 0 && this.page > this.totalPages) {
+          this.page = this.totalPages;
+          return this.loadTeams();
+        }
+      } catch (error) {
+        if (requestId !== this.requestId) return;
+        console.error('Error al cargar los equipos:', error);
+        this.currentItems = [];
+        this.loadError = this.getErrorMessage(error, 'Ocurri? un error al obtener el listado.');
+      } finally {
+        if (requestId === this.requestId) this.isLoading = false;
       }
     },
 
@@ -467,10 +460,9 @@ export default {
       event.currentTarget.remove();
     },
 
-    handlePageChanged(paginatedItems) {
-      this.currentItems = Array.isArray(paginatedItems)
-        ? paginatedItems
-        : [];
+    handlePageChanged(page) {
+      this.page = page;
+      this.loadTeams();
     },
 
     clearFilters() {
@@ -481,19 +473,11 @@ export default {
 };
 </script>
 
+<style scoped src="@/assets/styles/team-list.css"></style>
+
 <style scoped>
 .teams-page {
-  --page-bg: #f5f7f8;
-  --surface: #ffffff;
-  --surface-muted: #f3f6f5;
-  --text-primary: #1f2a25;
-  --text-secondary: #647068;
-  --border-color: #dce4df;
   --accent: #198754;
-  --accent-soft: rgba(25, 135, 84, 0.12);
-  --danger-soft: #fff4f4;
-  --danger-border: #f2c3c3;
-  --shadow: 0 16px 40px rgba(25, 50, 37, 0.08);
 
   min-height: 100%;
   background:
@@ -506,16 +490,8 @@ export default {
   color: var(--text-primary);
 }
 
-.teams-page--dark {
-  --page-bg: #101412;
-  --surface: #19201c;
-  --surface-muted: #222b26;
-  --text-primary: #eef5f1;
-  --text-secondary: #aab8b0;
-  --border-color: #334139;
-  --accent-soft: rgba(55, 190, 120, 0.14);
-  --danger-soft: #2a1a1a;
-  --danger-border: #704141;
+.teams-page.teams-page--dark {
+  --accent: #198754;
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
 }
 
@@ -542,31 +518,6 @@ export default {
   font-weight: 700;
 }
 
-.filters-card,
-.state-card,
-.team-card {
-  border: 1px solid var(--border-color);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.filters-card {
-  max-width: 62rem;
-  margin: 0 auto 2rem;
-  padding: 1rem;
-  border-radius: 1rem;
-}
-
-.filters-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.7fr);
-  gap: 0.85rem;
-}
-
-.filter-field {
-  min-width: 0;
-}
-
 .form-control,
 .form-select {
   min-height: 3rem;
@@ -574,11 +525,6 @@ export default {
   background-color: var(--surface-muted);
   color: var(--text-primary);
   border-radius: 0.75rem;
-}
-
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.8;
 }
 
 .form-control:focus,
@@ -589,39 +535,8 @@ export default {
   box-shadow: 0 0 0 0.22rem var(--accent-soft);
 }
 
-.teams-page--dark .form-select {
-  color-scheme: dark;
-}
-
-.search-control {
-  position: relative;
-}
-
 .search-control .form-control {
   padding-right: 3rem;
-}
-
-.search-control__clear {
-  position: absolute;
-  top: 50%;
-  right: 0.6rem;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 1.45rem;
-  line-height: 1;
-  transform: translateY(-50%);
-}
-
-.search-control__clear:hover,
-.search-control__clear:focus-visible {
-  background: var(--accent-soft);
-  color: var(--accent);
-  outline: none;
 }
 
 .filters-card__summary {
@@ -629,23 +544,6 @@ export default {
   color: var(--text-secondary);
   font-size: 0.9rem;
   text-align: left;
-}
-
-.teams-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.team-card {
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 1rem;
-  transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
 }
 
 .team-card:hover {
@@ -746,11 +644,6 @@ export default {
   justify-content: center;
   border-radius: 1rem;
   text-align: center;
-}
-
-.state-card--error {
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
 }
 
 .state-card__loader-image {

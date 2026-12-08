@@ -1,5 +1,5 @@
 <template>
-  <main class="recovery-page">
+  <main class="recovery-page" :data-bs-theme="mode">
     <section class="recovery-card" aria-labelledby="recovery-title">
       <div class="recovery-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" role="img">
@@ -90,6 +90,7 @@ const router = useRouter();
 const { t } = useI18n();
 
 const apiUrl = inject('apiUrl', '');
+const mode = inject('mode', 'light');
 
 const newPassword = ref('');
 const showPassword = ref(false);

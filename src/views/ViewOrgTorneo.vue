@@ -155,6 +155,7 @@
 import { computed, inject, onMounted, ref, unref } from 'vue'
 //import axios from 'axios'
 import api from '@/services/api';
+import { tournamentRequestError } from '@/services/tournamentRequests.mjs';
 import { useRoute, useRouter } from 'vue-router'
 import Swal from 'sweetalert2'
 import { useI18n } from 'vue-i18n'
@@ -220,7 +221,8 @@ const hasAnyFile = computed(() => (
 
 onMounted(async () => {
   const hasOrganizerPermission = (
-    sessionStorage.getItem('isOrganizer') === 'true'
+    sessionStorage.getItem('isOrganizer') === 'true' ||
+    sessionStorage.getItem('isAdmin') === 'true'
   )
 
   if (!hasOrganizerPermission) {
@@ -305,17 +307,7 @@ const buildApiUrl = (endpoint) => {
 }
 
 const getErrorMessage = (error) => {
-  const apiMessage = error?.response?.data?.message
-
-  if (typeof apiMessage === 'string' && apiMessage.trim()) {
-    return apiMessage
-  }
-
-  if (typeof error?.message === 'string' && error.message.trim()) {
-    return error.message
-  }
-
-  return 'Error al subir el archivo.'
+  return tournamentRequestError(error, 'Error al subir el archivo.')
 }
 
 const uploadFileWithFormData = async (file, endpoint) => {

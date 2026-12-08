@@ -318,6 +318,7 @@ import {
 } from 'vue';
 //import axios from 'axios';
 import api from '@/services/api';
+import { isAccountCreationSuccessful } from '@/services/accountFlow.mjs';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { useI18n } from 'vue-i18n';
@@ -435,11 +436,6 @@ const createPayload = () => ({
   nickName: user.nickName.trim()
 });
 
-const isSuccessfulResponse = (data) =>
-  data?.salida?.[0]?.status === 'success' ||
-  data?.status === 'success' ||
-  data?.success === true;
-
 const saveUser = async () => {
   if (isLoading.value) {
     return;
@@ -464,7 +460,7 @@ const saveUser = async () => {
       }
     );
 
-    if (!isSuccessfulResponse(response?.data)) {
+    if (!isAccountCreationSuccessful(response?.data)) {
       throw new Error(
         response?.data?.message || 'ACCOUNT_CREATION_FAILED'
       );

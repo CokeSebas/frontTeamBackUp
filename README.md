@@ -16,6 +16,8 @@
 
 <hr>
 
+Documentación para desarrollo: [vistas y estilos compartidos](docs/vistas-y-estilos.md).
+
 <h2>📋 Descripción</h2>
 
 <p>

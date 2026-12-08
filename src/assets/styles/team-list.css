@@ -1,0 +1,83 @@
+.filters-card,
+.state-card,
+.team-card {
+  border: 1px solid var(--border-color);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.filters-card {
+  max-width: 62rem;
+  margin: 0 auto 2rem;
+  padding: 1rem;
+  border-radius: 1rem;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.7fr);
+  gap: 0.85rem;
+}
+
+.filter-field {
+  min-width: 0;
+}
+
+.form-control::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.teams-page--dark .form-select {
+  color-scheme: dark;
+}
+
+.search-control {
+  position: relative;
+}
+
+.search-control__clear {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.45rem;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.search-control__clear:hover,
+.search-control__clear:focus-visible {
+  background: var(--accent-soft);
+  color: var(--accent);
+  outline: none;
+}
+
+.teams-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.team-card {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.state-card--error {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+

@@ -76,8 +76,7 @@
           class="resend-verification"
         >
           <p class="state-description">
-            Tu enlace de verificación ha expirado.
-            Ingresa tu correo electrónico para recibir uno nuevo.
+            Ingresa tu correo electrónico para recibir un nuevo enlace.
           </p>
 
           <form @submit.prevent="resendVerificationEmail">
@@ -149,6 +148,7 @@
 <script setup>
 //import axios from 'axios';
 import api from '@/services/api';
+import { getVerifiedSession, saveVerifiedSession, verificationError, resendVerification } from '@/services/accountFlow.mjs';
 import {
   computed,
   inject,
@@ -197,37 +197,6 @@ function buildApiUrl(path) {
   return `${baseUrl}/${cleanPath}`;
 }
 
-function getVerificationResult(response) {
-  const result = response?.data?.salida?.[0];
-
-  if (!result || typeof result !== 'object') {
-    return null;
-  }
-
-  return result;
-}
-
-function getErrorDetail(error) {
-  const apiMessage =
-    error?.response?.data?.message ||
-    error?.response?.data?.error ||
-    error?.response?.data?.salida?.[0]?.message;
-
-  if (apiMessage) {
-    return String(apiMessage);
-  }
-
-  if (error?.code === 'ERR_CANCELED') {
-    return '';
-  }
-
-  if (!error?.response) {
-    return 'No fue posible conectarse con el servidor. Revisa tu conexión e inténtalo nuevamente.';
-  }
-
-  return 'El enlace pudo haber expirado o ya fue utilizado.';
-}
-
 function scheduleRedirect() {
   window.clearTimeout(redirectTimer);
 
@@ -246,6 +215,7 @@ async function verifyAccount() {
   if (!hasToken.value) {
     status.value = 'error';
     errorDetail.value = 'El enlace de verificación no contiene un token válido.';
+    canResend.value = true;
     return;
   }
 
@@ -264,28 +234,15 @@ async function verifyAccount() {
       }
     );
 
-    const result = getVerificationResult(response);
-    const userData = result?.data?.user;
-    const userToken = result?.data?.token;
-    const userId = result?.data?.id ?? userData?.id;
-
-    if (
-      result?.status !== 'success' ||
-      !userData ||
-      !userToken
-    ) {
-      throw new Error('INVALID_VERIFICATION_RESPONSE');
-    }
-
-    authStore.login(userData, userToken, userId);
-    localStorage.setItem('token', userToken);
+    const session = getVerifiedSession(response?.data);
+    saveVerifiedSession(session, authStore, localStorage);
 
     status.value = 'success';
     scheduleRedirect();
   } catch (error) {
 
     if (
-      api.isCancel(error) ||
+      error?.name === 'CanceledError' ||
       error?.code === 'ERR_CANCELED'
     ) {
       return;
@@ -296,21 +253,10 @@ async function verifyAccount() {
       error
     );
 
-    const apiError = error?.response?.data;
-
-    const errorCode =
-      apiError?.code ||
-      apiError?.errorCode ||
-      apiError?.salida?.[0]?.code;
-
-    canResend.value =
-      errorCode === 'VERIFICATION_TOKEN_EXPIRED';
-
+    const failure = verificationError(error);
+    canResend.value = failure.canResend;
     status.value = 'error';
-
-    errorDetail.value = canResend.value
-      ? 'El enlace de verificación ha vencido.'
-      : getErrorDetail(error);
+    errorDetail.value = failure.detail;
 
   }
 }
@@ -338,18 +284,9 @@ async function resendVerificationEmail() {
 
   try {
 
-    const response = await api.post(
-      buildApiUrl('users/resend-verification-email'),
-      {
-        email: resendEmail.value.trim().toLowerCase()
-      }
+    resendMessage.value = await resendVerification(
+      api, buildApiUrl('users/resend-verification-email'), email
     );
-
-    const resultado = response.data.salida[0];
-
-    if (resultado.status === 'success') {
-      resendMessage.value = resultado.message;
-    }
 
   } catch (error) {
 

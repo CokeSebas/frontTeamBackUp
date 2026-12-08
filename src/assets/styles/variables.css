@@ -1,0 +1,246 @@
+/* Base compartida por las vistas verdes de Pokemon y equipos. */
+.pc-theme-pokemon-list,
+.pc-theme-team-detail,
+.pc-theme-pokemon-detail,
+.pc-theme-create-form,
+.pc-theme-team-list {
+  --surface: #ffffff;
+  --surface-muted: #f3f6f5;
+  --text-primary: #1f2a25;
+  --text-secondary: #647068;
+  --border-color: #dce4df;
+  --accent: #198754;
+  --accent-soft: rgba(25, 135, 84, 0.12);
+  --danger-soft: #fff4f4;
+  --danger-border: #f2c3c3;
+  --shadow: 0 16px 40px rgba(25, 50, 37, 0.08);
+}
+
+.pc-theme-pokemon-list.pokemons-page--dark,
+.pc-theme-team-detail.team-detail-page--dark,
+.pc-theme-pokemon-detail.pokemon-detail-page--dark,
+.pc-theme-create-form.theme-dark,
+.pc-theme-team-list.teams-page--dark {
+  --page-bg: #101412;
+  --surface: #19201c;
+  --surface-muted: #222b26;
+  --text-primary: #eef5f1;
+  --text-secondary: #aab8b0;
+  --border-color: #334139;
+  --accent: #37be78;
+  --accent-soft: rgba(55, 190, 120, 0.14);
+  --danger-soft: #2a1a1a;
+  --danger-border: #704141;
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+}
+
+.pc-theme-team-list {
+  --page-bg: #f5f7f8;
+}
+
+.pc-theme-pokemon-list {
+  --page-bg: #f3f6f5;
+  --accent-border: rgba(25, 135, 84, 0.42);
+}
+
+.pc-theme-pokemon-list.pokemons-page--dark {
+  --accent-border: rgba(55, 190, 120, 0.48);
+}
+
+.pc-theme-team-detail {
+  --page-bg: #f5f7f8;
+  --accent-strong: #11683e;
+  --accent-border: rgba(25, 135, 84, 0.34);
+  --focus-ring: rgba(25, 135, 84, 0.23);
+  --danger-text: #b4232f;
+}
+
+.pc-theme-team-detail.team-detail-page--dark {
+  --accent-strong: #69db9c;
+  --accent-border: rgba(105, 219, 156, 0.36);
+  --focus-ring: rgba(105, 219, 156, 0.27);
+  --danger-text: #ff9ca5;
+}
+
+.pc-theme-pokemon-detail {
+  --page-bg: #f3f6f5;
+  --accent-strong: #12693f;
+  --accent-border: rgba(25, 135, 84, 0.42);
+  --input-bg: #f7faf8;
+  --focus-ring: rgba(25, 135, 84, 0.22);
+}
+
+.pc-theme-pokemon-detail.pokemon-detail-page--dark {
+  --accent-strong: #69dda0;
+  --accent-border: rgba(55, 190, 120, 0.48);
+  --input-bg: #222b26;
+  --focus-ring: rgba(55, 190, 120, 0.28);
+}
+
+/* Excepciones de los formularios de creacion de Pokemon y equipos. */
+.pc-theme-create-form {
+  --page-bg: #f3f6f5;
+  --surface-accent: #f5fbf7;
+  --input-border: #cad6cf;
+  --accent-strong: #126b42;
+  --accent-border: rgba(25, 135, 84, 0.42);
+  --accent-glow: rgba(25, 135, 84, 0.22);
+  --danger: #c92a2a;
+  --danger-soft: rgba(201, 42, 42, 0.08);
+}
+
+.pc-theme-create-form.theme-dark {
+  --surface-accent: #1c2821;
+  --input-border: #435248;
+  --accent-strong: #5bd68f;
+  --accent-border: rgba(55, 190, 120, 0.48);
+  --accent-glow: rgba(55, 190, 120, 0.2);
+  --danger: #ff8787;
+  --danger-soft: rgba(255, 135, 135, 0.1);
+}
+
+/* Variables compartidas por las vistas de torneos. */
+.pc-theme-tournament-form,
+.pc-theme-tournament-view {
+  --electric-blue: #0066ff;
+  --electric-blue-strong: #004de6;
+  --electric-blue-soft: #e9f2ff;
+  --electric-cyan: #00a6ff;
+  --page-bg: #f4f8ff;
+  --surface: #ffffff;
+  --surface-secondary: #f7f9fc;
+  --surface-hover: #eef5ff;
+  --text-primary: #101828;
+  --text-secondary: #667085;
+  --border-color: #dce6f3;
+  --shadow-soft: 0 14px 38px rgba(0, 65, 170, 0.09);
+  --shadow-card: 0 8px 24px rgba(16, 24, 40, 0.08);
+  --focus-ring: 0 0 0 4px rgba(0, 102, 255, 0.18);
+}
+
+.pc-theme-tournament-form.theme-dark,
+.pc-theme-tournament-view.theme-dark {
+  --electric-blue: #3b82ff;
+  --electric-blue-strong: #1f6fff;
+  --electric-blue-soft: rgba(59, 130, 255, 0.15);
+  --page-bg: #070d1a;
+  --surface: #101827;
+  --surface-secondary: #151f31;
+  --surface-hover: #172a46;
+  --text-primary: #f8fafc;
+  --text-secondary: #aab7ca;
+  --border-color: #253553;
+  --shadow-soft: 0 18px 46px rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
+  --focus-ring: 0 0 0 4px rgba(59, 130, 255, 0.28);
+}
+
+/* Tema compartido por perfil y administracion de usuarios. */
+.pc-theme-user-admin {
+  --accent: #d4ad22;
+  --accent-strong: #b88b12;
+  --accent-dark: #83620a;
+  --accent-soft: rgba(212, 173, 34, 0.13);
+  --accent-border: rgba(184, 139, 18, 0.32);
+  --accent-glow: rgba(212, 173, 34, 0.2);
+  --accent-text: #2b2208;
+  --page-bg: #fffdf5;
+  --page-text: #28251c;
+  --card-bg: rgba(255, 255, 255, 0.95);
+  --card-border: #e9e2c9;
+  --card-shadow: 0 24px 60px rgba(93, 72, 12, 0.11);
+  --soft-bg: #fffaf0;
+  --input-bg: #ffffff;
+  --input-text: #28251c;
+  --input-border: #d9d0b6;
+  --muted-text: #716b59;
+  --error-text: #b42318;
+  --focus-ring: rgba(212, 173, 34, 0.25);
+  --secondary-bg: #626b75;
+}
+
+.pc-theme-user-admin.theme-dark {
+  --accent: #dfc14d;
+  --accent-strong: #c7a92f;
+  --accent-dark: #9d8019;
+  --accent-soft: rgba(223, 193, 77, 0.14);
+  --accent-border: rgba(223, 193, 77, 0.3);
+  --accent-glow: rgba(223, 193, 77, 0.18);
+  --accent-text: #251e08;
+  --page-bg: #14130f;
+  --page-text: #f7f3e7;
+  --card-bg: rgba(31, 29, 22, 0.96);
+  --card-border: #4a4535;
+  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  --soft-bg: #28251c;
+  --input-bg: #302d23;
+  --input-text: #fffdf5;
+  --input-border: #5d5744;
+  --muted-text: #cec7b2;
+  --error-text: #ff9b91;
+  --focus-ring: rgba(223, 193, 77, 0.28);
+  --secondary-bg: #525862;
+}
+
+
+/* Tema compartido de registro y estadisticas de partidas. */
+.pc-theme-match {
+  --accent: #7357d5;
+  --accent-strong: #6446c4;
+  --accent-dark: #4d3196;
+  --accent-light: #8b72e6;
+  --accent-soft: rgba(115, 87, 213, 0.10);
+  --accent-border: rgba(115, 87, 213, 0.28);
+  --accent-glow: rgba(115, 87, 213, 0.18);
+  --page-text: #292333;
+  --card-border: #e3deef;
+  --card-shadow: 0 24px 60px rgba(77, 49, 150, 0.10);
+  --input-border: #d6d0e2;
+  --muted-text: #746d7f;
+  --focus-ring: rgba(115, 87, 213, 0.20);
+}
+
+.pc-theme-match.theme-dark {
+  --accent: #9278e7;
+  --accent-strong: #7b5fd7;
+  --accent-dark: #5d42b0;
+  --accent-light: #c4b5ff;
+  --accent-soft: rgba(146, 120, 231, 0.12);
+  --accent-border: rgba(146, 120, 231, 0.28);
+  --accent-glow: rgba(146, 120, 231, 0.20);
+  --page-text: #f7f3ff;
+  --card-border: #484057;
+  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+  --input-border: #625970;
+  --muted-text: #cbc3d5;
+  --focus-ring: rgba(146, 120, 231, 0.24);
+}
+
+
+/* Tema comun de inicio de sesion y recuperacion de contrasena. */
+.pc-theme-auth {
+  --page-bg: #f4f6f9;
+  --page-text: #20252b;
+  --card-bg: #ffffff;
+  --card-border: #dce2e8;
+  --card-shadow: 0 12px 34px rgba(31, 45, 61, 0.1);
+  --input-bg: #ffffff;
+  --input-text: #20252b;
+  --input-border: #c8d0d9;
+  --muted-text: #687482;
+  --error-text: #c92a2a;
+}
+
+.pc-theme-auth.theme-dark {
+  --page-bg: #0f1115;
+  --page-text: #f1f3f5;
+  --card-bg: #1c1f26;
+  --card-border: #3a3f4b;
+  --card-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  --input-bg: #2a2e38;
+  --input-text: #ffffff;
+  --input-border: #464d59;
+  --muted-text: #bbc3cc;
+  --error-text: #ff8787;
+}
+

@@ -1,6 +1,6 @@
 <template>
   <main
-    class="tournament-page"
+    class="tournament-page pc-theme-tournament-form"
     :class="{ 'theme-dark': isDark }"
     :data-bs-theme="isDark ? 'dark' : 'light'"
   >
@@ -388,6 +388,7 @@ import {
 } from 'vue';
 //import axios from 'axios';
 import api from '@/services/api';
+import { tournamentRequestError } from '@/services/tournamentRequests.mjs';
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -969,9 +970,7 @@ const saveTop = async () => {
     await Swal.fire({
       icon: 'error',
       title: 'Error',
-      text:
-        error?.response?.data?.message ||
-        'No se pudo guardar el top'
+      text: tournamentRequestError(error, 'No se pudo guardar el top')
     });
   } finally {
     saving.value = false;
@@ -1046,23 +1045,10 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/tournament-form.css"></style>
+
 <style scoped>
 .tournament-page {
-  --electric-blue: #0066ff;
-  --electric-blue-strong: #004de6;
-  --electric-blue-soft: #e9f2ff;
-  --electric-cyan: #00a6ff;
-  --page-bg: #f4f8ff;
-  --surface: #ffffff;
-  --surface-secondary: #f7f9fc;
-  --surface-hover: #eef5ff;
-  --text-primary: #101828;
-  --text-secondary: #667085;
-  --border-color: #dce6f3;
-  --shadow-soft: 0 14px 38px rgba(0, 65, 170, 0.09);
-  --shadow-card: 0 8px 24px rgba(16, 24, 40, 0.08);
-  --focus-ring: 0 0 0 4px rgba(0, 102, 255, 0.18);
-
   min-height: 100%;
   padding: 30px 16px 44px;
   color: var(--text-primary);
@@ -1076,20 +1062,6 @@ onBeforeUnmount(() => {
 }
 
 .tournament-page.theme-dark {
-  --electric-blue: #3b82ff;
-  --electric-blue-strong: #1f6fff;
-  --electric-blue-soft: rgba(59, 130, 255, 0.15);
-  --page-bg: #070d1a;
-  --surface: #101827;
-  --surface-secondary: #151f31;
-  --surface-hover: #172a46;
-  --text-primary: #f8fafc;
-  --text-secondary: #aab7ca;
-  --border-color: #253553;
-  --shadow-soft: 0 18px 46px rgba(0, 0, 0, 0.32);
-  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
-  --focus-ring: 0 0 0 4px rgba(59, 130, 255, 0.28);
-
   background:
     radial-gradient(
       circle at top right,
@@ -1097,11 +1069,6 @@ onBeforeUnmount(() => {
       transparent 34rem
     ),
     linear-gradient(180deg, #0a1221 0%, var(--page-bg) 100%);
-}
-
-.tournament-page,
-.tournament-page * {
-  box-sizing: border-box;
 }
 
 .tournament-shell {
@@ -1127,36 +1094,10 @@ onBeforeUnmount(() => {
   box-shadow: var(--shadow-soft);
 }
 
-.hero-card::after {
-  position: absolute;
-  right: -70px;
-  bottom: -100px;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(0, 166, 255, 0.25) 0%,
-    rgba(0, 102, 255, 0.05) 48%,
-    transparent 70%
-  );
-  content: '';
-  pointer-events: none;
-}
-
 .hero-copy {
   position: relative;
   z-index: 1;
   max-width: 820px;
-}
-
-.hero-eyebrow,
-.section-kicker {
-  display: inline-block;
-  color: var(--electric-blue);
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
 }
 
 .hero-title {
@@ -1202,52 +1143,12 @@ onBeforeUnmount(() => {
   font-size: 0.78rem;
 }
 
-.hero-counter {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  flex: 0 0 170px;
-  min-height: 132px;
-  place-items: center;
-  align-content: center;
-  padding: 20px;
-  border: 1px solid rgba(0, 102, 255, 0.22);
-  border-radius: 22px;
-  color: var(--electric-blue);
-  background: linear-gradient(
-    145deg,
-    var(--electric-blue-soft),
-    rgba(0, 166, 255, 0.08)
-  );
-  text-align: center;
-}
-
-.hero-counter strong {
-  font-size: 2.55rem;
-  line-height: 1;
-}
-
-.hero-counter span {
-  margin-top: 8px;
-  color: var(--text-secondary);
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
 .content-card {
   min-width: 0;
   margin-top: 22px;
   padding: clamp(20px, 3vw, 32px);
   border-radius: 22px;
   box-shadow: var(--shadow-card);
-}
-
-.section-heading {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 22px;
 }
 
 .section-heading h2 {
@@ -1277,16 +1178,6 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   font-weight: 700;
   text-align: center;
-}
-
-.error-message {
-  border: 1px solid rgba(220, 53, 69, 0.42);
-  color: #b42318;
-  background: rgba(220, 53, 69, 0.08);
-}
-
-.theme-dark .error-message {
-  color: #ff9b9b;
 }
 
 .players-list {
@@ -1413,10 +1304,6 @@ onBeforeUnmount(() => {
   margin-bottom: 20px;
 }
 
-.field-group {
-  min-width: 0;
-}
-
 .field-group label {
   display: block;
   margin-bottom: 7px;
@@ -1444,23 +1331,9 @@ onBeforeUnmount(() => {
     background-color 160ms ease;
 }
 
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.72;
-}
-
 .form-control:focus {
   border-color: var(--electric-blue);
   box-shadow: var(--focus-ring);
-}
-
-select.form-control {
-  cursor: pointer;
-}
-
-select.form-control option {
-  color: var(--text-primary);
-  background: var(--surface);
 }
 
 .pokemon-section {
@@ -1718,13 +1591,6 @@ select.form-control option {
   background: var(--electric-blue-soft);
   font-size: 1.65rem;
   font-weight: 900;
-}
-
-.loading-image {
-  display: block;
-  /*max-width: min(100%, 220px);*/
-  height: auto;
-  object-fit: contain;
 }
 
 .loading-spinner {

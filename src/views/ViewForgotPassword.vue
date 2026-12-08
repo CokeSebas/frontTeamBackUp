@@ -1,6 +1,6 @@
 <template>
   <main
-    class="forgot-password-page"
+    class="forgot-password-page pc-theme-auth"
     :class="{ 'theme-dark': isDark }"
   >
     <div class="forgot-password-container">
@@ -244,18 +244,10 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/auth-form.css"></style>
+
 <style scoped>
 .forgot-password-page {
-  --page-bg: #f4f6f9;
-  --page-text: #20252b;
-  --card-bg: #ffffff;
-  --card-border: #dce2e8;
-  --card-shadow: 0 12px 34px rgba(31, 45, 61, 0.1);
-  --input-bg: #ffffff;
-  --input-text: #20252b;
-  --input-border: #c8d0d9;
-  --muted-text: #687482;
-  --error-text: #c92a2a;
   --focus-ring: rgba(76, 175, 80, 0.22);
 
   min-height: 100dvh;
@@ -265,16 +257,6 @@ onBeforeUnmount(() => {
 }
 
 .forgot-password-page.theme-dark {
-  --page-bg: #0f1115;
-  --page-text: #f1f3f5;
-  --card-bg: #1c1f26;
-  --card-border: #3a3f4b;
-  --card-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
-  --input-bg: #2a2e38;
-  --input-text: #ffffff;
-  --input-border: #464d59;
-  --muted-text: #bbc3cc;
-  --error-text: #ff8787;
   --focus-ring: rgba(110, 168, 254, 0.28);
 }
 
@@ -294,11 +276,6 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
-}
-
-.page-header {
-  margin-bottom: 1.5rem;
-  text-align: center;
 }
 
 .page-header h1,
@@ -326,67 +303,9 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.field-group label {
-  display: block;
-  margin-bottom: 0.45rem;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.form-control {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--input-border);
-  border-radius: 10px;
-  outline: none;
-  background: var(--input-bg);
-  color: var(--input-text);
-  font: inherit;
-  line-height: 1.4;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease;
-}
-
-.form-control::placeholder {
-  color: var(--muted-text);
-  opacity: 0.8;
-}
-
 .form-control:focus {
   border-color: #4caf50;
   box-shadow: 0 0 0 0.22rem var(--focus-ring);
-}
-
-.form-control.is-invalid {
-  border-color: #dc3545;
-}
-
-.form-control:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.field-error {
-  margin: 0.4rem 0 0;
-  color: var(--error-text);
-  font-size: 0.88rem;
-  line-height: 1.35;
-}
-
-.form-error {
-  margin: 1rem 0 0;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid rgba(220, 53, 69, 0.45);
-  border-radius: 10px;
-  background: rgba(220, 53, 69, 0.08);
-  color: var(--error-text);
-  font-weight: 700;
-  text-align: center;
 }
 
 .submit-button,

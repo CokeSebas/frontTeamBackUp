@@ -2,7 +2,7 @@
 
 <template>
   <main
-    class="teams-page"
+    class="teams-page pc-theme-team-list"
     :class="{ 'teams-page--dark': isDark }"
   >
     <div class="container py-4 py-lg-5">
@@ -771,23 +771,14 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/team-list.css"></style>
+
 <style scoped>
 .teams-page {
-  --page-bg: #f5f7f8;
-  --surface: #ffffff;
-  --surface-muted: #f3f6f5;
-  --text-primary: #1f2a25;
-  --text-secondary: #647068;
-  --border-color: #dce4df;
-  --accent: #198754;
   --accent-strong: #11683e;
-  --accent-soft: rgba(25, 135, 84, 0.12);
   --accent-border: rgba(25, 135, 84, 0.36);
   --focus-ring: rgba(25, 135, 84, 0.23);
-  --danger-soft: #fff4f4;
-  --danger-border: #f2c3c3;
   --danger-text: #b4232f;
-  --shadow: 0 16px 40px rgba(25, 50, 37, 0.08);
 
   min-height: 100dvh;
   background:
@@ -801,19 +792,9 @@ onBeforeUnmount(() => {
 }
 
 .teams-page--dark {
-  --page-bg: #101412;
-  --surface: #19201c;
-  --surface-muted: #222b26;
-  --text-primary: #eef5f1;
-  --text-secondary: #aab8b0;
-  --border-color: #334139;
-  --accent: #37be78;
   --accent-strong: #69db9c;
-  --accent-soft: rgba(55, 190, 120, 0.14);
   --accent-border: rgba(105, 219, 156, 0.36);
   --focus-ring: rgba(105, 219, 156, 0.27);
-  --danger-soft: #2a1a1a;
-  --danger-border: #704141;
   --danger-text: #ff9ca5;
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
 }
@@ -873,35 +854,6 @@ onBeforeUnmount(() => {
   margin-top: 1.15rem;
 }
 
-.filters-card,
-.team-card,
-.state-card {
-  border: 1px solid var(--border-color);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.filters-card {
-  max-width: 62rem;
-  margin: 0 auto 2rem;
-  padding: 1rem;
-  border-radius: 1rem;
-}
-
-.filters-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.7fr);
-  gap: 0.85rem;
-}
-
-.filter-field {
-  min-width: 0;
-}
-
-.search-control {
-  position: relative;
-}
-
 .form-control,
 .form-select {
   display: block;
@@ -926,11 +878,6 @@ onBeforeUnmount(() => {
   padding-right: 3rem;
 }
 
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.8;
-}
-
 .form-control:focus,
 .form-select:focus {
   border-color: var(--accent);
@@ -941,33 +888,6 @@ onBeforeUnmount(() => {
 .form-select:disabled {
   cursor: not-allowed;
   opacity: 0.68;
-}
-
-.teams-page--dark .form-select {
-  color-scheme: dark;
-}
-
-.search-control__clear {
-  position: absolute;
-  top: 50%;
-  right: 0.6rem;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 1.45rem;
-  line-height: 1;
-  transform: translateY(-50%);
-}
-
-.search-control__clear:hover,
-.search-control__clear:focus-visible {
-  background: var(--accent-soft);
-  color: var(--accent);
-  outline: none;
 }
 
 .select-row {
@@ -1027,23 +947,6 @@ onBeforeUnmount(() => {
   color: var(--danger-text);
   font-size: 0.84rem;
   font-weight: 750;
-}
-
-.teams-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.team-card {
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 1rem;
-  transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
 }
 
 .team-card:hover {
@@ -1200,11 +1103,6 @@ onBeforeUnmount(() => {
   padding: 2rem;
   border-radius: 1rem;
   text-align: center;
-}
-
-.state-card--error {
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
 }
 
 .state-card__loader-image {

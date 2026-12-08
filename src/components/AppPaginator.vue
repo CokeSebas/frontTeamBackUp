@@ -15,7 +15,7 @@
       <span class="control-label">Anterior</span>
     </button>
 
-    <ul :class="['pagination-list', { 'pagination-list--dark': mode === 'dark' }]">
+    <ul :class="['pagination-list', 'pagination-list--desktop', { 'pagination-list--dark': mode === 'dark' }]">
       <li v-for="item in visiblePages" :key="item.key">
         <span
           v-if="item.type === 'ellipsis'"
@@ -39,9 +39,22 @@
       </li>
     </ul>
 
-    <span class="mobile-page-status" aria-live="polite">
-      {{ currentPage }} / {{ totalPages }}
-    </span>
+    <ul :class="['pagination-list', 'pagination-list--mobile', { 'pagination-list--dark': mode === 'dark' }]">
+      <li v-for="item in mobileVisiblePages" :key="item.key">
+        <span v-if="item.type === 'ellipsis'" class="pagination-ellipsis" aria-hidden="true">?</span>
+        <button
+          v-else
+          type="button"
+          class="page-button"
+          :class="{ 'page-button--active': currentPage === item.page }"
+          :aria-label="`Ir a la p?gina ${item.page}`"
+          :aria-current="currentPage === item.page ? 'page' : undefined"
+          @click="changePage(item.page)"
+        >
+          {{ item.page }}
+        </button>
+      </li>
+    </ul>
 
     <button
       type="button"
@@ -71,8 +84,10 @@ import { useRoute, useRouter } from 'vue-router'
 const props = defineProps({
   items: {
     type: Array,
-    required: true
+    default: () => []
   },
+  serverPage: { type: Number, default: null },
+  serverTotalPages: { type: Number, default: null },
   itemsPerPage: {
     type: Number,
     default: 5,
@@ -135,7 +150,7 @@ const mode = computed(() =>
 )
 
 const totalPages = computed(() =>
-  Math.ceil(props.items.length / props.itemsPerPage)
+  props.serverTotalPages ?? Math.ceil(props.items.length / props.itemsPerPage)
 )
 
 const pageStorageKey = computed(() => {
@@ -234,7 +249,11 @@ function getInitialPage() {
   return 1
 }
 
-const currentPage = ref(getInitialPage())
+const currentPage = ref(props.serverPage ?? getInitialPage())
+
+watch(() => props.serverPage, (page) => {
+  if (page !== null) currentPage.value = page
+})
 
 const paginatedItems = computed(() => {
   const start =
@@ -331,6 +350,28 @@ const visiblePages = computed(() => {
   return pages
 })
 
+const mobileVisiblePages = computed(() => {
+  const total = totalPages.value
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, index) => ({
+      key: `page-${index + 1}`, type: 'page', page: index + 1
+    }))
+  }
+
+  const start = Math.max(2, Math.min(currentPage.value - 1, total - 3))
+  const numbers = [1, start, start + 1, start + 2, total]
+  const pages = []
+
+  numbers.forEach((page, index) => {
+    if (index > 0 && page - numbers[index - 1] > 1) {
+      pages.push({ key: `ellipsis-${page}`, type: 'ellipsis' })
+    }
+    pages.push({ key: `page-${page}`, type: 'page', page })
+  })
+
+  return pages
+})
+
 async function syncPageWithRoute(page) {
   if (!props.syncWithRoute) {
     return
@@ -406,6 +447,10 @@ async function setCurrentPage(
   }
 
   currentPage.value = normalizedPage
+  if (props.serverPage !== null) {
+    emit('current-page-changed', normalizedPage)
+    return
+  }
   saveStoredPage(normalizedPage)
 
   emit('current-page-changed', normalizedPage)
@@ -445,6 +490,7 @@ function clampCurrentPage() {
 watch(
   () => route.query[props.queryKey],
   (routePageValue) => {
+    if (props.serverPage !== null) return
     const routePage = parsePage(routePageValue)
 
     if (routePage !== null) {
@@ -479,7 +525,7 @@ watch(
     props.items.length,
     props.itemsPerPage
   ],
-  clampCurrentPage
+  () => { if (props.serverPage === null) clampCurrentPage() }
 )
 
 watch(
@@ -497,6 +543,7 @@ watch(
 )
 
 onMounted(() => {
+  if (props.serverPage !== null) return
   saveStoredPage(currentPage.value)
 
   /*
@@ -620,30 +667,36 @@ defineExpose({
   color: #fff;
 }
 
-.mobile-page-status {
+.pagination-list--mobile {
   display: none;
-  min-width: 64px;
-  color: var(--bs-body-color, #212529);
-  font-weight: 700;
-  text-align: center;
 }
 
 @media (max-width: 575.98px) {
   .app-paginator {
-    gap: 0.45rem;
+    gap: 0.2rem;
   }
 
-  .pagination-list {
+  .pagination-list--desktop {
     display: none;
   }
 
-  .mobile-page-status {
-    display: inline-block;
+  .pagination-list--mobile {
+    display: flex;
+    gap: 0.15rem;
+  }
+
+  .pagination-list--mobile .page-button {
+    min-width: 32px;
+    padding: 0 0.2rem;
+  }
+
+  .pagination-list--mobile .pagination-ellipsis {
+    min-width: 12px;
   }
 
   .pagination-control {
-    min-width: 44px;
-    padding: 0.5rem 0.7rem;
+    min-width: 36px;
+    padding: 0.5rem 0.35rem;
   }
 
   .control-label {

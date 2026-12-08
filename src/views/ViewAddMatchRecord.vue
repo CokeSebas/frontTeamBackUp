@@ -1,6 +1,6 @@
 <template>
   <main
-    class="match-record-page"
+    class="match-record-page pc-theme-match"
     :class="{ 'theme-dark': isDark }"
   >
     <div class="view-container">
@@ -921,28 +921,17 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/match-record-common.css"></style>
+
 <style scoped>
 .match-record-page {
-  --accent: #7357d5;
-  --accent-strong: #6446c4;
-  --accent-dark: #4d3196;
-  --accent-light: #8b72e6;
-  --accent-soft: rgba(115, 87, 213, 0.10);
-  --accent-border: rgba(115, 87, 213, 0.28);
-  --accent-glow: rgba(115, 87, 213, 0.18);
   --page-bg: #faf8ff;
-  --page-text: #292333;
   --card-bg: rgba(255, 255, 255, 0.94);
-  --card-border: #e3deef;
-  --card-shadow: 0 24px 60px rgba(77, 49, 150, 0.10);
   --match-bg: #fdfcff;
   --input-bg: #ffffff;
   --input-text: #292333;
-  --input-border: #d6d0e2;
-  --muted-text: #746d7f;
   --suggestion-bg: #ffffff;
   --suggestion-hover: rgba(115, 87, 213, 0.08);
-  --focus-ring: rgba(115, 87, 213, 0.20);
   --danger-bg: #9f3042;
 
   min-height: 100%;
@@ -962,26 +951,13 @@ onBeforeUnmount(() => {
 }
 
 .match-record-page.theme-dark {
-  --accent: #9278e7;
-  --accent-strong: #7b5fd7;
-  --accent-dark: #5d42b0;
-  --accent-light: #c4b5ff;
-  --accent-soft: rgba(146, 120, 231, 0.12);
-  --accent-border: rgba(146, 120, 231, 0.28);
-  --accent-glow: rgba(146, 120, 231, 0.20);
   --page-bg: #14111c;
-  --page-text: #f7f3ff;
   --card-bg: rgba(35, 30, 46, 0.96);
-  --card-border: #484057;
-  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
   --match-bg: #211d2a;
   --input-bg: #2c2637;
   --input-text: #f7f3ff;
-  --input-border: #625970;
-  --muted-text: #cbc3d5;
   --suggestion-bg: #2c2637;
   --suggestion-hover: rgba(146, 120, 231, 0.14);
-  --focus-ring: rgba(146, 120, 231, 0.24);
   --danger-bg: #ad3b4d;
 
   background:
@@ -1039,29 +1015,6 @@ onBeforeUnmount(() => {
   isolation: isolate;
 }
 
-.page-header::before,
-.page-header::after {
-  position: absolute;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-}
-
-.page-header::before {
-  top: -6rem;
-  right: -3rem;
-  width: 15rem;
-  height: 15rem;
-}
-
-.page-header::after {
-  bottom: -8rem;
-  left: -4rem;
-  width: 18rem;
-  height: 18rem;
-}
-
 .header-kicker {
   position: relative;
   z-index: 1;
@@ -1077,14 +1030,6 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.header-kicker-dot {
-  width: 0.48rem;
-  height: 0.48rem;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
 }
 
 .page-header h1 {
@@ -1125,10 +1070,6 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   font-size: 0.88rem;
-}
-
-.stat-chip strong {
-  font-size: 1rem;
 }
 
 .tournament-panel {
@@ -1504,11 +1445,6 @@ select.form-control.result-tie {
   gap: 1rem;
   padding: 2rem;
   text-align: center;
-}
-
-.state-panel h2,
-.state-panel p {
-  margin: 0;
 }
 
 .loading-image {

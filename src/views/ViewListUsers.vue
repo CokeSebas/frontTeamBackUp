@@ -1,6 +1,6 @@
 <template>
   <main
-    class="users-page"
+    class="users-page pc-theme-user-admin"
     :class="{ 'theme-dark': isDark }"
   >
     <div class="users-container">
@@ -1052,31 +1052,14 @@ onBeforeUnmount(() => {
 });
 </script>
 
+<style scoped src="@/assets/styles/user-admin-header.css"></style>
+<style scoped src="@/assets/styles/user-admin-common.css"></style>
+
 <style scoped>
 .users-page {
-  --accent: #d4ad22;
-  --accent-strong: #b88b12;
-  --accent-dark: #83620a;
-  --accent-soft: rgba(212, 173, 34, 0.13);
-  --accent-border: rgba(184, 139, 18, 0.32);
-  --accent-glow: rgba(212, 173, 34, 0.2);
-  --accent-text: #2b2208;
 
-  --page-bg: #fffdf5;
-  --page-text: #28251c;
-  --card-bg: rgba(255, 255, 255, 0.95);
-  --card-border: #e9e2c9;
-  --card-shadow: 0 24px 60px rgba(93, 72, 12, 0.11);
-  --soft-bg: #fffaf0;
-  --input-bg: #ffffff;
-  --input-text: #28251c;
-  --input-border: #d9d0b6;
-  --muted-text: #716b59;
   --table-header-bg: #f8f0d4;
   --table-hover-bg: #fff9e9;
-  --error-text: #b42318;
-  --focus-ring: rgba(212, 173, 34, 0.25);
-  --secondary-bg: #626b75;
 
   min-height: 100dvh;
   padding: clamp(1rem, 3vw, 2.5rem) 0;
@@ -1101,29 +1084,9 @@ onBeforeUnmount(() => {
 }
 
 .users-page.theme-dark {
-  --accent: #dfc14d;
-  --accent-strong: #c7a92f;
-  --accent-dark: #9d8019;
-  --accent-soft: rgba(223, 193, 77, 0.14);
-  --accent-border: rgba(223, 193, 77, 0.3);
-  --accent-glow: rgba(223, 193, 77, 0.18);
-  --accent-text: #251e08;
 
-  --page-bg: #14130f;
-  --page-text: #f7f3e7;
-  --card-bg: rgba(31, 29, 22, 0.96);
-  --card-border: #4a4535;
-  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
-  --soft-bg: #28251c;
-  --input-bg: #302d23;
-  --input-text: #fffdf5;
-  --input-border: #5d5744;
-  --muted-text: #cec7b2;
   --table-header-bg: #302d23;
   --table-hover-bg: #29261d;
-  --error-text: #ff9b91;
-  --focus-ring: rgba(223, 193, 77, 0.28);
-  --secondary-bg: #525862;
 
   background:
     radial-gradient(
@@ -1186,68 +1149,6 @@ onBeforeUnmount(() => {
   isolation: isolate;
 }
 
-.page-header::before,
-.page-header::after {
-  position: absolute;
-  border: 1px solid rgba(43, 34, 8, 0.18);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-}
-
-.page-header::before {
-  top: -6rem;
-  right: -3rem;
-  width: 15rem;
-  height: 15rem;
-}
-
-.page-header::after {
-  bottom: -8rem;
-  left: -4rem;
-  width: 18rem;
-  height: 18rem;
-}
-
-.header-kicker,
-.stat-chip,
-.section-kicker {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  font-weight: 800;
-}
-
-.header-kicker {
-  gap: 0.45rem;
-  margin-bottom: 0.75rem;
-  padding: 0.4rem 0.72rem;
-  border: 1px solid rgba(43, 34, 8, 0.22);
-  background: rgba(255, 255, 255, 0.2);
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.header-kicker-dot {
-  width: 0.48rem;
-  height: 0.48rem;
-  border-radius: 50%;
-  background: var(--accent-text);
-  box-shadow: 0 0 12px rgba(43, 34, 8, 0.38);
-}
-
-.page-header h1 {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  font-size: clamp(1.8rem, 4.5vw, 2.7rem);
-  line-height: 1.12;
-  text-wrap: balance;
-}
-
 .page-description {
   position: relative;
   z-index: 1;
@@ -1256,16 +1157,6 @@ onBeforeUnmount(() => {
   color: rgba(43, 34, 8, 0.8);
   line-height: 1.6;
   text-wrap: balance;
-}
-
-.header-stats {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  justify-content: center;
-  margin-top: 1.15rem;
 }
 
 .stat-chip {
@@ -1350,11 +1241,6 @@ onBeforeUnmount(() => {
 .form-control:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 0.22rem var(--focus-ring);
-}
-
-.form-control:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
 }
 
 .clear-search {
@@ -1654,10 +1540,6 @@ onBeforeUnmount(() => {
   margin-top: 1rem;
 }
 
-.field-group {
-  min-width: 0;
-}
-
 .field-group label {
   display: block;
   margin-bottom: 0.35rem;
@@ -1750,23 +1632,10 @@ onBeforeUnmount(() => {
   background: #b54335;
 }
 
-.button-secondary {
-  background: var(--secondary-bg);
-}
-
 .button-small {
   min-height: 34px;
   padding: 0.45rem 0.66rem;
   font-size: 0.84rem;
-}
-
-.button-spinner,
-.loading-spinner {
-  display: inline-block;
-  border: 3px solid currentColor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
 }
 
 .button-spinner {
@@ -1782,11 +1651,6 @@ onBeforeUnmount(() => {
   gap: 1rem;
   padding: 2rem;
   text-align: center;
-}
-
-.state-card h1,
-.state-card p {
-  margin: 0;
 }
 
 .state-card p,
@@ -1850,12 +1714,6 @@ onBeforeUnmount(() => {
   border: 0;
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 @media (max-width: 1050px) {

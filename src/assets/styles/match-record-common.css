@@ -1,0 +1,40 @@
+.page-header::before,
+.page-header::after {
+  position: absolute;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+.page-header::before {
+  top: -6rem;
+  right: -3rem;
+  width: 15rem;
+  height: 15rem;
+}
+
+.page-header::after {
+  bottom: -8rem;
+  left: -4rem;
+  width: 18rem;
+  height: 18rem;
+}
+
+.header-kicker-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
+}
+
+.stat-chip strong {
+  font-size: 1rem;
+}
+
+.state-panel h2,
+.state-panel p {
+  margin: 0;
+}
+

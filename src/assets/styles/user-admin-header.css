@@ -1,0 +1,72 @@
+.page-header::before,
+.page-header::after {
+  position: absolute;
+  border: 1px solid rgba(43, 34, 8, 0.18);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+.page-header::before {
+  top: -6rem;
+  right: -3rem;
+  width: 15rem;
+  height: 15rem;
+}
+
+.page-header::after {
+  bottom: -8rem;
+  left: -4rem;
+  width: 18rem;
+  height: 18rem;
+}
+
+.header-kicker,
+.stat-chip,
+.section-kicker {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+.header-kicker {
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+  padding: 0.4rem 0.72rem;
+  border: 1px solid rgba(43, 34, 8, 0.22);
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.header-kicker-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: var(--accent-text);
+  box-shadow: 0 0 12px rgba(43, 34, 8, 0.38);
+}
+
+.page-header h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: clamp(1.8rem, 4.5vw, 2.7rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.header-stats {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  justify-content: center;
+  margin-top: 1.15rem;
+}
+

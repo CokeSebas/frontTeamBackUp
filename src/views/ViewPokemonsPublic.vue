@@ -1,6 +1,6 @@
 <template>
   <main
-    class="pokemons-page"
+    class="pokemons-page pc-theme-pokemon-list"
     :class="{ 'pokemons-page--dark': isDark }"
   >
     <div class="container py-4 py-lg-5">
@@ -63,6 +63,7 @@
                 type="search"
                 class="form-control"
                 autocomplete="off"
+                maxlength="100"
                 :placeholder="$t('pokemonsSeccion.searchPokemon')"
               >
 
@@ -100,7 +101,7 @@
                 <option
                   v-for="subFormat in subFormats"
                   :key="subFormat.id"
-                  :value="subFormat.name"
+                  :value="subFormat.id"
                 >
                   {{ subFormat.name }}
                 </option>
@@ -125,9 +126,9 @@
             class="filters-card__summary"
             aria-live="polite"
           >
-            {{ filteredPokemons.length }}
+            {{ total }}
             {{
-              filteredPokemons.length === 1
+              total === 1
                 ? 'Pokémon encontrado'
                 : 'Pokémon encontrados'
             }}
@@ -363,14 +364,13 @@
         </section>
 
         <div
-          v-if="filteredPokemons.length > itemsPerPage"
+          v-if="total > itemsPerPage"
           class="pagination-wrapper"
         >
           <Paginator
-            :key="paginationKey"
-            :items="filteredPokemons"
-            :items-per-page="itemsPerPage"
-            @page-changed="handlePageChanged"
+            :server-page="page"
+            :server-total-pages="totalPages"
+            @current-page-changed="handlePageChanged"
           />
         </div>
       </template>
@@ -391,6 +391,7 @@ import {
 import { useI18n } from 'vue-i18n';
 //import axios from 'axios';
 import api from '@/services/api';
+import { useServerPage } from '@/services/useServerPage';
 import Swal from 'sweetalert2';
 
 import Paginator from '@/components/AppPaginator.vue';
@@ -405,10 +406,13 @@ const { t } = useI18n();
 
 const itemsPerPage = 9;
 
-const pokemons = ref([]);
+const { page, routeChange } = useServerPage();
+const total = ref(0);
+const totalPages = ref(0);
 const subFormats = ref([]);
 const currentItems = ref([]);
-const selectedPokemonIds = ref([]);
+const selectedPokemons = ref([]);
+const selectedPokemonIds = computed(() => selectedPokemons.value.map((pokemon) => pokemon.id));
 
 const searchQuery = ref('');
 const searchSubFormat = ref('');
@@ -421,6 +425,8 @@ const loadError = ref('');
 const subFormatsError = ref('');
 
 let pokemonsController = null;
+let requestId = 0;
+let searchTimer = null;
 let subFormatsController = null;
 
 const isDark = computed(() => unref(mode) === 'dark');
@@ -437,40 +443,6 @@ const hasActiveFilters = computed(
   () =>
     Boolean(searchQuery.value.trim()) ||
     Boolean(searchSubFormat.value)
-);
-
-const normalizeSearchValue = (value) =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLocaleLowerCase();
-
-const filteredPokemons = computed(() => {
-  const query = normalizeSearchValue(searchQuery.value);
-  const selectedSubFormat = normalizeSearchValue(
-    searchSubFormat.value
-  );
-
-  return pokemons.value.filter((pokemon) => {
-    const matchesName = normalizeSearchValue(
-      pokemon.name
-    ).includes(query);
-
-    const matchesSubFormat = selectedSubFormat
-      ? normalizeSearchValue(pokemon.subFormatName) ===
-        selectedSubFormat
-      : true;
-
-    return matchesName && matchesSubFormat;
-  });
-});
-
-const paginationKey = computed(
-  () =>
-    `${normalizeSearchValue(searchQuery.value)}|` +
-    `${normalizeSearchValue(searchSubFormat.value)}|` +
-    `${filteredPokemons.value.length}`
 );
 
 const buildApiUrl = (path) => {
@@ -603,7 +575,7 @@ const normalizeSubFormats = (data) => {
   return Array.from(
     new Map(
       normalized.map((subFormat) => [
-        normalizeSearchValue(subFormat.name),
+        String(subFormat.id),
         subFormat
       ])
     ).values()
@@ -652,6 +624,7 @@ const loadPokemons = async () => {
   pokemonsController?.abort();
 
   const controller = new AbortController();
+  const currentRequest = ++requestId;
   pokemonsController = controller;
 
   isLoading.value = true;
@@ -661,41 +634,42 @@ const loadPokemons = async () => {
     const response = await api.get(
       buildApiUrl('pokemon'),
       {
-        signal: controller.signal
+        signal: controller.signal,
+        params: {
+          page: page.value,
+          limit: itemsPerPage,
+          ...(searchQuery.value ? { search: searchQuery.value } : {}),
+          ...(searchSubFormat.value !== '' ? { subFormatId: searchSubFormat.value } : {})
+        }
       }
     );
 
-    if (pokemonsController !== controller) {
+    if (pokemonsController !== controller || currentRequest !== requestId) {
       return;
     }
 
-    pokemons.value = normalizePokemons(response?.data);
-    selectedPokemonIds.value = [];
-
-    void registerListEvent();
-
-    void trackAppEventSafely({
-      userAgent: navigator.userAgent,
-      date: new Date().toISOString(),
-      type: 'list_pokemons_public',
-      description: 'listado de pokemons publicos'
-    });
+    currentItems.value = normalizePokemons(response?.data);
+    total.value = response.data.pagination.total;
+    totalPages.value = response.data.pagination.totalPages;
+    if (totalPages.value > 0 && page.value > totalPages.value) {
+      page.value = totalPages.value;
+      return loadPokemons();
+    }
   } catch (error) {
-    if (isCanceledRequest(error)) {
+    if (isCanceledRequest(error) || currentRequest !== requestId) {
       return;
     }
 
     console.error('Error al cargar Pokémon:', error);
 
-    pokemons.value = [];
-    selectedPokemonIds.value = [];
+    currentItems.value = [];
     loadError.value = getErrorMessage(
       error,
       t('responseApisSeccion.loadingDataError') ||
         'No se pudieron cargar los Pokémon.'
     );
   } finally {
-    if (pokemonsController === controller) {
+    if (pokemonsController === controller && currentRequest === requestId) {
       isLoading.value = false;
       pokemonsController = null;
     }
@@ -745,14 +719,13 @@ const loadSubFormats = async () => {
 };
 
 const isPokemonSelected = (pokemon) =>
-  selectedPokemonIds.value.includes(pokemon.id);
+  selectedPokemonIds.value.some((id) => String(id) === String(pokemon.id));
 
 const toggleSelection = async (pokemon) => {
   if (isPokemonSelected(pokemon)) {
-    selectedPokemonIds.value =
-      selectedPokemonIds.value.filter(
-        (pokemonId) => pokemonId !== pokemon.id
-      );
+    selectedPokemons.value = selectedPokemons.value.filter(
+      (selected) => String(selected.id) !== String(pokemon.id)
+    );
     return;
   }
 
@@ -760,10 +733,7 @@ const toggleSelection = async (pokemon) => {
     return;
   }
 
-  selectedPokemonIds.value = [
-    ...selectedPokemonIds.value,
-    pokemon.id
-  ];
+  selectedPokemons.value = [...selectedPokemons.value, { ...pokemon }];
 
   if (selectedPokemonIds.value.length === 6) {
     await Swal.fire({
@@ -817,18 +787,7 @@ const createTeam = async () => {
     return;
   }
 
-  const pokemonById = new Map(
-    pokemons.value.map((pokemon) => [
-      pokemon.id,
-      pokemon
-    ])
-  );
-
-  const selectedPokemons = selectedPokemonIds.value
-    .map((pokemonId) => pokemonById.get(pokemonId))
-    .filter(Boolean);
-
-  if (selectedPokemons.length !== 6) {
+  if (selectedPokemons.value.length !== 6) {
     await Swal.fire({
       title: t('pokemonsSeccion.modalTittle'),
       text: 'Selecciona exactamente seis Pokémon.',
@@ -838,7 +797,7 @@ const createTeam = async () => {
     return;
   }
 
-  const pokemonsWithoutPaste = selectedPokemons
+  const pokemonsWithoutPaste = selectedPokemons.value
     .filter((pokemon) => !pokemon.pasteSd)
     .map((pokemon) => pokemon.name);
 
@@ -854,7 +813,7 @@ const createTeam = async () => {
     return;
   }
 
-  const pasteSdTeam = selectedPokemons
+  const pasteSdTeam = selectedPokemons.value
     .map((pokemon) => pokemon.pasteSd)
     .join('\n\n');
 
@@ -889,7 +848,7 @@ const clearFilters = () => {
 };
 
 const clearSelection = () => {
-  selectedPokemonIds.value = [];
+  selectedPokemons.value = [];
 };
 
 const setPokemonImageError = (pokemon) => {
@@ -900,648 +859,44 @@ const shouldShowTeraType = (pokemon) =>
   pokemon.subFormatId !== null &&
   pokemon.subFormatId < 6;
 
-const handlePageChanged = (paginatedItems) => {
-  currentItems.value = Array.isArray(paginatedItems)
-    ? paginatedItems
-    : [];
+const handlePageChanged = (newPage) => {
+  page.value = newPage;
+  void loadPokemons();
 };
 
-watch(
-  filteredPokemons,
-  (newFilteredPokemons) => {
-    currentItems.value = newFilteredPokemons.slice(
-      0,
-      itemsPerPage
-    );
-  },
-  {
-    immediate: true
-  }
-);
+watch(routeChange, () => {
+  clearTimeout(searchTimer);
+  void loadPokemons();
+});
+
+watch(searchQuery, () => {
+  clearTimeout(searchTimer);
+  page.value = 1;
+  requestId += 1;
+  pokemonsController?.abort();
+  isLoading.value = true;
+  searchTimer = setTimeout(() => void loadPokemons(), 300);
+});
+
+watch(searchSubFormat, () => {
+  clearTimeout(searchTimer);
+  page.value = 1;
+  void loadPokemons();
+});
 
 onMounted(() => {
   void loadPokemons();
   void loadSubFormats();
+  void registerListEvent();
+  void trackAppEventSafely({ userAgent: navigator.userAgent, date: new Date().toISOString(), type: 'list_pokemons_public', description: 'listado de pokemons publicos' });
 });
 
 onBeforeUnmount(() => {
+  clearTimeout(searchTimer);
+  requestId += 1;
   pokemonsController?.abort();
   subFormatsController?.abort();
 });
 </script>
 
-<style scoped>
-.pokemons-page {
-  --page-bg: #f3f6f5;
-  --surface: #ffffff;
-  --surface-muted: #f3f6f5;
-  --text-primary: #1f2a25;
-  --text-secondary: #647068;
-  --border-color: #dce4df;
-  --accent: #198754;
-  --accent-soft: rgba(25, 135, 84, 0.12);
-  --accent-border: rgba(25, 135, 84, 0.42);
-  --danger-soft: #fff4f4;
-  --danger-border: #f2c3c3;
-  --shadow: 0 16px 40px rgba(25, 50, 37, 0.08);
-
-  min-height: 100dvh;
-  background:
-    radial-gradient(
-      circle at top center,
-      rgba(25, 135, 84, 0.08),
-      transparent 28rem
-    ),
-    var(--page-bg);
-  color: var(--text-primary);
-}
-
-.pokemons-page--dark {
-  --page-bg: #101412;
-  --surface: #19201c;
-  --surface-muted: #222b26;
-  --text-primary: #eef5f1;
-  --text-secondary: #aab8b0;
-  --border-color: #334139;
-  --accent: #37be78;
-  --accent-soft: rgba(55, 190, 120, 0.14);
-  --accent-border: rgba(55, 190, 120, 0.48);
-  --danger-soft: #2a1a1a;
-  --danger-border: #704141;
-  --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
-}
-
-.pokemons-page,
-.pokemons-page * {
-  box-sizing: border-box;
-}
-
-.pokemons-header {
-  max-width: 52rem;
-  margin: 0 auto 2rem;
-}
-
-.pokemons-header__title {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: clamp(1.8rem, 4vw, 2.65rem);
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.pokemons-header__subtitle {
-  max-width: 46rem;
-  margin: 0.8rem auto 1.25rem;
-  color: var(--text-secondary);
-  line-height: 1.6;
-}
-
-.pokemons-header__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: center;
-}
-
-.pokemons-header__action {
-  min-height: 2.75rem;
-  padding-inline: 1.35rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.75rem;
-  font-weight: 700;
-}
-
-.filters-card,
-.selection-card,
-.state-card,
-.pokemon-card {
-  border: 1px solid var(--border-color);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.filters-card {
-  max-width: 62rem;
-  margin: 0 auto 1rem;
-  padding: 1rem;
-  border-radius: 1rem;
-}
-
-.filters-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(14rem, 0.7fr);
-  gap: 0.85rem;
-}
-
-.filter-field {
-  min-width: 0;
-}
-
-.form-control,
-.form-select {
-  min-height: 3rem;
-  border-color: var(--border-color);
-  border-radius: 0.75rem;
-  background-color: var(--surface-muted);
-  color: var(--text-primary);
-}
-
-.form-control::placeholder {
-  color: var(--text-secondary);
-  opacity: 0.8;
-}
-
-.form-control:focus,
-.form-select:focus {
-  border-color: var(--accent);
-  background-color: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 0 0 0.22rem var(--accent-soft);
-}
-
-.pokemons-page--dark .form-select {
-  color-scheme: dark;
-}
-
-.search-control {
-  position: relative;
-}
-
-.search-control .form-control {
-  padding-right: 3rem;
-}
-
-.search-control__clear {
-  position: absolute;
-  top: 50%;
-  right: 0.6rem;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 1.45rem;
-  line-height: 1;
-  transform: translateY(-50%);
-}
-
-.search-control__clear:hover,
-.search-control__clear:focus-visible {
-  background: var(--accent-soft);
-  color: var(--accent);
-  outline: none;
-}
-
-.subformat-control {
-  display: flex;
-  gap: 0.6rem;
-}
-
-.subformat-control .form-select {
-  min-width: 0;
-  flex: 1;
-}
-
-.subformat-control .btn {
-  flex: 0 0 auto;
-  border-radius: 0.75rem;
-  font-weight: 700;
-}
-
-.filters-card__footer {
-  min-height: 1.4rem;
-  margin-top: 0.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.filters-card__summary {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.filters-card__clear,
-.selection-card__clear {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.filters-card__error {
-  margin: 0.55rem 0 0;
-  color: #c92a2a;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.pokemons-page--dark .filters-card__error {
-  color: #ff8787;
-}
-
-.selection-card {
-  max-width: 62rem;
-  margin: 0 auto 2rem;
-  padding: 0.9rem 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-radius: 1rem;
-}
-
-.selection-card__title,
-.selection-card__description {
-  margin: 0;
-}
-
-.selection-card__title {
-  color: var(--text-primary);
-  font-weight: 800;
-}
-
-.selection-card__description {
-  margin-top: 0.15rem;
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-}
-
-.selection-card__actions {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.selection-card__count {
-  min-width: 3.7rem;
-  min-height: 2.3rem;
-  padding: 0.35rem 0.7rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--accent-border);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 900;
-}
-
-.pokemons-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
-}
-
-.pokemon-card {
-  min-width: 0;
-  overflow: hidden;
-  border-radius: 1rem;
-  transition:
-    transform 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.pokemon-card:hover {
-  border-color: var(--accent-border);
-  transform: translateY(-3px);
-}
-
-.pokemon-card--selected {
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 2px var(--accent),
-    var(--shadow);
-}
-
-.pokemon-card__content {
-  height: 100%;
-  padding: 1.1rem;
-  display: flex;
-  flex-direction: column;
-}
-
-.pokemon-card__heading {
-  min-width: 0;
-  min-height: 2.3rem;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.7rem;
-}
-
-.pokemon-card__title {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-  font-size: 1.1rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.pokemon-card__format {
-  flex: 0 0 auto;
-  max-width: 48%;
-  padding: 0.3rem 0.55rem;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pokemon-card__main {
-  margin: 0.8rem 0 1rem;
-  padding: 0.85rem;
-  display: grid;
-  grid-template-columns: 7.2rem minmax(0, 1fr);
-  gap: 0.9rem;
-  align-items: center;
-  border-radius: 0.85rem;
-  background: var(--surface-muted);
-}
-
-.pokemon-card__image-wrapper {
-  min-height: 7rem;
-  display: grid;
-  place-items: center;
-}
-
-.pokemon-card__image {
-  width: 7rem;
-  height: 7rem;
-  object-fit: contain;
-}
-
-.pokemon-card__image-placeholder {
-  width: 6.6rem;
-  height: 6.6rem;
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--border-color);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-align: center;
-}
-
-.pokemon-card__data {
-  min-width: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.45rem;
-}
-
-.pokemon-card__data > div {
-  min-width: 0;
-  padding-bottom: 0.35rem;
-  display: grid;
-  grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr);
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.pokemon-card__data > div:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.pokemon-card__data dt {
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.pokemon-card__data dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  color: var(--text-primary);
-  font-size: 0.82rem;
-  text-align: right;
-}
-
-.pokemon-card__footer {
-  margin-top: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.7rem;
-}
-
-.pokemon-selector {
-  min-height: 2.55rem;
-  padding: 0.55rem 0.8rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  border: 1px solid var(--border-color);
-  border-radius: 0.65rem;
-  background: var(--surface-muted);
-  color: var(--text-primary);
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-  user-select: none;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease,
-    color 160ms ease;
-}
-
-.pokemon-selector:hover {
-  border-color: var(--accent-border);
-}
-
-.pokemon-selector--selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.pokemon-selector--disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.pokemon-selector__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.pokemon-selector:focus-within {
-  outline: 3px solid var(--accent-soft);
-  outline-offset: 2px;
-}
-
-.pokemon-card__link {
-  min-height: 2.55rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.65rem;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.state-card {
-  max-width: 42rem;
-  min-height: 15rem;
-  margin: 0 auto 1.5rem;
-  padding: 2rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: 1rem;
-  text-align: center;
-}
-
-.state-card--error {
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
-}
-
-.state-card__title {
-  margin: 0 0 0.55rem;
-  color: var(--text-primary);
-  font-size: 1.25rem;
-  font-weight: 800;
-}
-
-.state-card__text {
-  max-width: 34rem;
-  margin: 0 0 1rem;
-  color: var(--text-secondary);
-}
-
-.state-card__loader-image {
-  /*width: min(11rem, 70vw);*/
-  height: auto;
-  object-fit: contain;
-}
-
-.pagination-wrapper {
-  margin-top: 1.5rem;
-}
-
-.btn:focus-visible,
-.form-control:focus-visible,
-.form-select:focus-visible,
-.filters-card__clear:focus-visible,
-.selection-card__clear:focus-visible {
-  outline: 3px solid var(--accent-soft);
-  outline-offset: 3px;
-}
-
-@media (max-width: 1199.98px) {
-  .pokemons-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 767.98px) {
-  .pokemons-header__actions {
-    flex-direction: column;
-  }
-
-  .pokemons-header__action {
-    width: 100%;
-  }
-
-  .filters-grid,
-  .pokemons-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .subformat-control {
-    flex-direction: column;
-  }
-
-  .subformat-control .btn {
-    width: 100%;
-  }
-
-  .selection-card {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .selection-card__actions {
-    justify-content: space-between;
-  }
-
-  .pokemon-card__main {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
-  }
-
-  .pokemon-card__image {
-    width: 6.2rem;
-    height: 6.2rem;
-  }
-
-  .pokemon-card__image-placeholder {
-    width: 6rem;
-    height: 6rem;
-  }
-}
-
-@media (max-width: 479.98px) {
-  .filters-card__footer,
-  .selection-card__actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .pokemon-card__main {
-    grid-template-columns: 1fr;
-  }
-
-  .pokemon-card__image-wrapper {
-    min-height: auto;
-  }
-
-  .pokemon-card__footer {
-    grid-template-columns: 1fr;
-  }
-
-  .pokemon-card__link,
-  .pokemon-selector {
-    width: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pokemon-card,
-  .pokemon-selector {
-    transition: none;
-  }
-
-  .pokemon-card:hover {
-    transform: none;
-  }
-}
-</style>
+<style scoped src="@/assets/styles/pokemon-list.css"></style>

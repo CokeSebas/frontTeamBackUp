@@ -63,9 +63,16 @@ import {
   useRoute,
   useRouter
 } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/authStore'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
+const authStore = useAuthStore()
+const teamBreadcrumb = inject('teamBreadcrumb', ref(null))
+const pokemonBreadcrumb = inject('pokemonBreadcrumb', ref(null))
+const tournamentBreadcrumb = inject('tournamentBreadcrumb', ref(null))
 
 const injectedMode = inject(
   'mode',
@@ -78,43 +85,66 @@ const currentMode = computed(() =>
     : 'light'
 )
 
-const breadcrumbs = computed(() =>
-  route.matched
-    .filter(
-      (matchedRoute) =>
-        matchedRoute.meta?.breadcrumb
-    )
-    .map((matchedRoute, index) => {
-      const breadcrumb =
-        matchedRoute.meta.breadcrumb
+const breadcrumbs = computed(() => {
+  const home = { key: 'home', text: 'Home', link: '/' }
+  if (route.path === '/') return [{ ...home, link: null }]
 
-      const normalizedBreadcrumb =
-        typeof breadcrumb === 'string'
-          ? {
-              text: breadcrumb
-            }
-          : breadcrumb
+  const parents = []
+  const visited = new Set([route.path])
+  let breadcrumb = route.meta.breadcrumb
 
-      return {
-        key:
-          matchedRoute.name ??
-          matchedRoute.path ??
-          index,
+  if (authStore.idUser && route.name === 'ViewEditTeamDetail') {
+    breadcrumb = { text: t('myTeams'), link: { name: 'ViewMyTeams', params: { id_user: authStore.idUser } } }
+  } else if (authStore.idUser && route.name === 'ViewEditPokemonDetail') {
+    breadcrumb = { text: t('myPokemons'), link: { name: 'ViewMyPokemons', params: { id_user: authStore.idUser } } }
+  }
 
-        text:
-          normalizedBreadcrumb?.text ??
-          '',
+  while (breadcrumb) {
+    const parent = typeof breadcrumb === 'string'
+      ? { text: breadcrumb }
+      : breadcrumb
+    if (!parent.text || !parent.link || parent.link === '/') break
 
-        link:
-          normalizedBreadcrumb?.link ??
-          null
-      }
-    })
-    .filter(
-      (breadcrumb) =>
-        breadcrumb.text
-    )
-)
+    // Algunas rutas antiguas usan una ruta relativa para el listado.
+    const link = parent.link === 'pokemons' ? '/vgc/pokemons' : parent.link
+    if (link === 'back') {
+      parents.unshift({ key: 'back', text: parent.text, link })
+      break
+    }
+
+    const resolved = router.resolve(link)
+    if (!resolved.matched.length || visited.has(resolved.path)) break
+    visited.add(resolved.path)
+    parents.unshift({ key: resolved.path, text: parent.text, link })
+    breadcrumb = resolved.meta.breadcrumb
+  }
+
+  const title = route.name === 'ViewCreateTeam'
+    ? t('createTeam')
+    : route.name === 'ViewTopsTournament'
+      ? t('tournamentsSeccion.seeImgTop')
+      : route.meta.title
+  const teamName = ['TeamDetail', 'ViewEditTeamDetail'].includes(route.name) &&
+    teamBreadcrumb.value?.id === String(route.params.id)
+    ? teamBreadcrumb.value.name
+    : ''
+  const pokemonName = ['PokemonDetail', 'ViewEditPokemonDetail'].includes(route.name) &&
+    pokemonBreadcrumb.value?.id === String(route.params.id)
+    ? pokemonBreadcrumb.value.name
+    : ''
+  const tournamentName = route.name === 'ViewTopsTournament' &&
+    tournamentBreadcrumb.value?.id === String(route.params.id_torneo)
+    ? tournamentBreadcrumb.value.name
+    : ''
+  const detailName = teamName || pokemonName || tournamentName
+  const currentText = typeof detailName === 'string' && detailName.trim()
+    ? detailName.trim()
+    : typeof title === 'string' && title.trim()
+    ? title
+    : String(route.name || '')
+
+  return [home, ...parents, { key: route.path, text: currentText, link: null }]
+})
 
 function goBack() {
   const hasInternalHistory =
@@ -167,22 +197,15 @@ function goBack() {
   color:
     var(--breadcrumb-text);
 
-  /*
-   * Fondo dinámico:
-   * green, purple, blue, yellow o neutral.
-   *
-   * Los valores de respaldo son grises para que nunca
-   * aparezca verde por defecto.
-   */
-  /*
-   * Franja fija en negro, independiente del tema
-   * green, purple, blue, yellow o neutral.
-   */
-  background: #101014;
+  background: linear-gradient(
+    135deg,
+    var(--layout-accent-soft, rgba(75, 85, 99, 0.14)),
+    #ffffff
+  );
 
   box-shadow:
     inset 0 -1px 0
-      rgba(255, 255, 255, 0.1);
+      var(--layout-accent-border, rgba(75, 85, 99, 0.28));
 
   transition:
     color 0.35s ease,
@@ -202,6 +225,12 @@ function goBack() {
 
   --breadcrumb-separator:
     #7f8b85;
+
+  background: linear-gradient(
+    135deg,
+    var(--layout-accent-soft, rgba(107, 114, 128, 0.14)),
+    #101014
+  ), #101014;
 
   box-shadow:
     inset 0 -1px 0
