@@ -73,6 +73,12 @@ const routes = [
     },
   },
   {
+    path: '/auth/callback',
+    name: 'AuthCallback',
+    component: () => import('@/views/ViewAuthCallback.vue'),
+    meta: { themeColor: 'neutral' },
+  },
+  {
     path: '/vgc/create-team',
     name: 'ViewCreateTeam',
     component: ViewCreateTeam,
@@ -559,19 +565,25 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to, from, next) => {
+let initialSessionCheck;
+router.beforeEach(async (to) => {
+  if (!initialSessionCheck) {
+    initialSessionCheck = to.name === 'AuthCallback'
+      ? Promise.resolve()
+      : useAuthStore().confirmCookieSession().catch(() => false);
+  }
+  await initialSessionCheck;
   if (to.meta.title) {
     document.title = to.meta.title;
   } else {
     document.title = i18n.global.t('tittleMetaTag')
   }
-  next()
 })
 
 router.afterEach((to) => {
   if (analytics) {
     logEvent(analytics, "page_view", {
-      page_path: to.fullPath,
+      page_path: to.name === 'AuthCallback' ? to.path : to.fullPath,
     });
   }
 });

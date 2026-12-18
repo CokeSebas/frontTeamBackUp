@@ -163,8 +163,8 @@
                 :aria-label="`Pokémon del equipo ${team.team_name || ''}`"
               >
                 <div
-                  v-for="(pokemonUrl, index) in getPokemonUrls(team)"
-                  :key="`${team.id}-${index}-${pokemonUrl}`"
+                  v-for="{ position, pokemonUrl, itemUrl } in getTeamPokemonSlots(team)"
+                  :key="`${team.id}-${position}-${pokemonUrl}`"
                   class="pokemon-slot"
                   :title="getPokemonName(pokemonUrl)"
                 >
@@ -176,6 +176,7 @@
                     decoding="async"
                     @error="handleImageError"
                   >
+                  <EquippedItemIcon :url="itemUrl" />
                 </div>
               </div>
 
@@ -227,10 +228,10 @@
 import api from '@/services/api';
 import { useServerPage } from '@/services/useServerPage';
 import Paginator from '@/components/AppPaginator.vue';
+import EquippedItemIcon from '@/components/EquippedItemIcon.vue';
+import { getTeamPokemonSlots } from '@/utils/teamPokemonSlots.mjs';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";
-
-const POKEMON_FIELDS = ['poke1', 'poke2', 'poke3', 'poke4', 'poke5', 'poke6'];
 
 export default {
   name: 'ViewTeamsPublic',
@@ -240,7 +241,8 @@ export default {
   },
 
   components: {
-    Paginator
+    Paginator,
+    EquippedItemIcon
   },
 
   inject: {
@@ -425,11 +427,7 @@ export default {
         || fallbackMessage;
     },
 
-    getPokemonUrls(team) {
-      return POKEMON_FIELDS
-        .map((field) => team?.[field])
-        .filter((url) => typeof url === 'string' && url.trim());
-    },
+    getTeamPokemonSlots,
 
     getPokemonName(url) {
       if (!url) {
@@ -603,6 +601,7 @@ export default {
 }
 
 .pokemon-slot {
+  position: relative;
   aspect-ratio: 1;
   min-width: 0;
   display: grid;

@@ -172,6 +172,16 @@
           </button>
         </form>
 
+        <button
+          type="button"
+          class="btn btn-outline-secondary w-100 mt-3"
+          :disabled="isLoading"
+          @click="continueWithGoogle"
+        >
+          <i class="bi bi-google me-2" aria-hidden="true"></i>
+          {{ $t('googleAuth.continue') }}
+        </button>
+
         <nav
           class="login-links"
           aria-label="Opciones de acceso"
@@ -203,6 +213,7 @@ import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/authStore';
+import { GOOGLE_REDIRECT_KEY, safeLoginRedirect } from '@/services/googleSession.mjs';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";	
 
@@ -281,18 +292,11 @@ const isCanceledRequest = (error) =>
   error?.name === 'CanceledError' ||
   error?.code === 'ERR_CANCELED';
 
-const getSafeRedirect = () => {
-  const redirect = route.query.redirect;
+const getSafeRedirect = () => safeLoginRedirect(route.query.redirect);
 
-  if (
-    typeof redirect === 'string' &&
-    redirect.startsWith('/') &&
-    !redirect.startsWith('//')
-  ) {
-    return redirect;
-  }
-
-  return '/';
+const continueWithGoogle = () => {
+  sessionStorage.setItem(GOOGLE_REDIRECT_KEY, getSafeRedirect());
+  window.location.assign(buildApiUrl('auth/google'));
 };
 
 const extractLoginData = (responseData) => {

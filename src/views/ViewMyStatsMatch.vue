@@ -161,22 +161,30 @@
                         </span>
                       </td>
                       <td class="text-center">
-                        <button
-                          type="button"
-                          class="details-button"
-                          :aria-expanded="expandedTournament === tournament.tournamentName"
-                          :aria-controls="getTournamentDetailId(tournament)"
-                          @click="viewDetailTournament(
-                            tournament.userId,
-                            tournament.tournamentName
-                          )"
-                        >
-                          {{
-                            expandedTournament === tournament.tournamentName
-                              ? $t('matchRecordSection.ocultarDetails')
-                              : $t('matchRecordSection.seeDetails')
-                          }}
-                        </button>
+                        <div class="run-actions">
+                          <router-link
+                            class="details-button"
+                            :to="{ name: 'ViewAddMatchRecord', query: { run: tournament.tournamentName } }"
+                          >
+                            {{ $t('matchRecordSection.editRun') }}
+                          </router-link>
+                          <button
+                            type="button"
+                            class="details-button"
+                            :aria-expanded="expandedTournament === tournament.tournamentName"
+                            :aria-controls="getTournamentDetailId(tournament)"
+                            @click="viewDetailTournament(
+                              tournament.userId,
+                              tournament.tournamentName
+                            )"
+                          >
+                            {{
+                              expandedTournament === tournament.tournamentName
+                                ? $t('matchRecordSection.ocultarDetails')
+                                : $t('matchRecordSection.seeDetails')
+                            }}
+                          </button>
+                        </div>
                       </td>
                     </tr>
 
@@ -228,6 +236,25 @@
                           </div>
 
                           <template v-else>
+                            <section class="tournament-team">
+                              <h4>{{ $t('matchRecordSection.myTournamentTeam') }}</h4>
+                              <div
+                                v-if="getTournamentTeam(tournament.tournamentName).length"
+                                class="pokemon-row"
+                              >
+                                <div
+                                  v-for="pokemon in getTournamentTeam(tournament.tournamentName)"
+                                  :key="pokemon.slot"
+                                  class="poke-slot"
+                                >
+                                  <img :src="pokemon.image" :alt="pokemon.name" loading="lazy">
+                                </div>
+                              </div>
+                              <div v-else class="empty-details">
+                                {{ $t('matchRecordSection.noTournamentTeam') }}
+                              </div>
+                            </section>
+
                             <div class="matches-list">
                               <article
                                 v-for="match in getTournamentMatches(
@@ -342,6 +369,19 @@
         </div>
       </div>
 
+      <section v-if="exportData" class="export-team">
+        <h2>{{ $t('matchRecordSection.myTournamentTeam') }}</h2>
+        <div v-if="exportData.team.length" class="match-pokemons">
+          <img
+            v-for="pokemon in exportData.team"
+            :key="pokemon.slot"
+            :src="pokemon.image"
+            :alt="pokemon.name"
+          >
+        </div>
+        <p v-else>{{ $t('matchRecordSection.noTournamentTeam') }}</p>
+      </section>
+
       <div class="export-matches">
         <div
           v-for="match in exportMatches"
@@ -395,9 +435,14 @@
 //import axios from 'axios';
 import api from '@/services/api';
 import html2canvas from 'html2canvas';
-import { jwtDecode } from 'jwt-decode';
 import { useAuthStore } from '@/stores/authStore';
 import logo from '@/assets/pokecircuit.png';
+
+/**
+ * @typedef {{id: number|string, name: string, image: string, slot: number}} TournamentTeamPokemon
+ * @typedef {{round: number, opponentName: string, result: string, pokemons: Array<{id: number|string, name: string, image: string}>}} TournamentMatch
+ * @typedef {{tournamentName: string, team: TournamentTeamPokemon[], matches: TournamentMatch[]}} TournamentDetail
+ */
 
 export default {
   name: 'ViewMyStatsMatch',
@@ -415,12 +460,15 @@ export default {
   },
 
   data() {
+    /** @type {Record<string, TournamentDetail>} */
+    const tournamentDetails = {};
+
     return {
       tournaments: [],
       loading: true,
       errorMessage: '',
       expandedTournament: null,
-      tournamentDetails: {},
+      tournamentDetails,
       detailLoading: {},
       detailErrors: {},
       logoSrc: logo,
@@ -512,23 +560,9 @@ export default {
     },
 
     getAuthData() {
-      const authStore = useAuthStore();
-      const token = authStore.token;
-
-      if (!token) {
-        throw new Error('No se encontró un token de autenticación.');
-      }
-
-      const decodedToken = jwtDecode(token);
-      const userId = decodedToken?.userId;
-
-      if (!userId) {
-        throw new Error(
-          'El token no contiene un identificador de usuario válido.'
-        );
-      }
-
-      return { token, userId };
+      const session = useAuthStore().getSessionIdentity();
+      if (!session) throw new Error('Sesi?n no v?lida.');
+      return session;
     },
 
     async loadStats() {
@@ -540,7 +574,7 @@ export default {
           this.buildApiUrl(`matches/tournament-users/${userId}`),
           {
             headers: {
-              Authorization: `Bearer ${token}`
+              ...(token ? { Authorization: 'Bearer ' + token } : {})
             }
           }
         );
@@ -600,14 +634,20 @@ export default {
           },
           {
             headers: {
-              Authorization: `Bearer ${token}`
+              ...(token ? { Authorization: 'Bearer ' + token } : {})
             }
           }
         );
 
-        this.tournamentDetails[tournamentName] = Array.isArray(response.data)
-          ? response.data
-          : [];
+        /** @type {TournamentDetail} */
+        const detail = response.data;
+        this.tournamentDetails[tournamentName] = {
+          ...detail,
+          team: Array.isArray(detail?.team)
+            ? [...detail.team].sort((first, second) => first.slot - second.slot)
+            : [],
+          matches: Array.isArray(detail?.matches) ? detail.matches : []
+        };
       } catch (error) {
         console.error('Error al cargar el detalle del torneo:', error);
         this.detailErrors[tournamentName] = this.getErrorMessage(
@@ -635,6 +675,7 @@ export default {
       this.exportData = {
         name: this.formatName(tournament.tournamentName),
         winRate: tournament.winRate,
+        team: this.getTournamentTeam(tournament.tournamentName),
         matches
       };
       this.exportTheme = this.isDark ? 'dark' : 'light';
@@ -732,8 +773,11 @@ export default {
     },
 
     getTournamentMatches(tournamentName) {
-      const matches = this.tournamentDetails[tournamentName];
-      return Array.isArray(matches) ? matches : [];
+      return this.tournamentDetails[tournamentName]?.matches ?? [];
+    },
+
+    getTournamentTeam(tournamentName) {
+      return this.tournamentDetails[tournamentName]?.team ?? [];
     },
 
     getMatchPokemons(match) {
@@ -1086,6 +1130,17 @@ export default {
   color: var(--warning);
 }
 
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.run-actions a {
+  text-decoration: none;
+}
+
 .details-button,
 .download-button,
 .button {
@@ -1201,6 +1256,16 @@ export default {
   margin: 0.3rem 0 0;
   color: var(--muted-text);
   font-size: 0.88rem;
+}
+
+.tournament-team {
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.tournament-team h4 {
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .matches-list {
@@ -1518,6 +1583,20 @@ export default {
   color: rgba(255, 255, 255, 0.88);
   font-size: 18px;
   font-weight: 550;
+}
+
+.export-team {
+  text-align: center;
+}
+
+.export-team h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.export-team p {
+  margin: 0;
 }
 
 .export-matches {

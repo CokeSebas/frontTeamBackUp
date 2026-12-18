@@ -416,8 +416,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 //import axios from 'axios';
 import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
-import { jwtDecode } from 'jwt-decode';
 
 import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
@@ -653,28 +653,7 @@ const getErrorMessage = (error, fallback) =>
   error?.message ||
   fallback;
 
-const getSessionData = () => {
-  const token = localStorage.getItem('token');
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const decodedToken = jwtDecode(token);
-    const userId =
-      decodedToken?.userId ??
-      decodedToken?.id ??
-      null;
-
-    return userId == null
-      ? null
-      : { token, userId };
-  } catch (error) {
-    console.error('Token inválido:', error);
-    return null;
-  }
-};
+const getSessionData = () => useAuthStore().getSessionIdentity();
 
 const goToLogin = () => {
   router.push({
@@ -737,9 +716,6 @@ const loadPokemons = async () => {
     const response = await api.get(
       buildApiUrl(`pokemon/pokes-user/${session.userId}`),
       {
-        headers: {
-          Authorization: `Bearer ${session.token}`
-        },
         signal: controller.signal
       }
     );

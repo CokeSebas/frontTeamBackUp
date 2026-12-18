@@ -243,6 +243,7 @@
               v-if="isAuthenticated"
               type="button"
               class="btn btn-danger action-button auth-button"
+              :disabled="isLoggingOut"
               @click="logout"
             >
               {{ $t('logout') }}
@@ -256,6 +257,9 @@
             >
               {{ $t('login') }}
             </router-link>
+            <p v-if="logoutFailed" role="alert" class="text-danger mb-0">
+              {{ $t('googleAuth.logoutFailed') }}
+            </p>
           </li>
         </ul>
       </div>
@@ -277,6 +281,8 @@
   const router = useRouter()
   const authStore = useAuthStore()
   const { locale } = useI18n()
+  const isLoggingOut = ref(false)
+  const logoutFailed = ref(false)
 
   const injectedMode = inject('mode', ref('light'))
   const injectedToggleMode = inject('toggleMode', () => {})
@@ -465,17 +471,17 @@
   }
 
   async function logout() {
+    if (isLoggingOut.value) return
+    isLoggingOut.value = true
+    logoutFailed.value = false
     try {
       await authStore.logout()
-    } finally {
-      try {
-        localStorage.removeItem('token')
-      } catch (error) {
-        console.warn('No fue posible eliminar el token local.', error)
-      }
-
       closeMobileMenu()
       await router.push('/login')
+    } catch {
+      logoutFailed.value = true
+    } finally {
+      isLoggingOut.value = false
     }
   }
 

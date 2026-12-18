@@ -538,7 +538,7 @@ import {
 } from 'vue';
 //import axios from 'axios';
 import api from '@/services/api';
-import { jwtDecode } from 'jwt-decode';
+import { useAuthStore } from '@/stores/authStore';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { useI18n } from 'vue-i18n';
@@ -623,21 +623,8 @@ const isDark = computed(() => {
 
 const getToken = () => localStorage.getItem('token');
 
-const getAuthenticatedUserId = () => {
-  const token = getToken();
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const decodedToken = jwtDecode(token);
-    return decodedToken?.userId ?? decodedToken?.id ?? null;
-  } catch (error) {
-    console.error('Token inválido:', error);
-    return null;
-  }
-};
+const authStore = useAuthStore();
+const getAuthenticatedUserId = () => authStore.getSessionIdentity()?.userId ?? null;
 
 const userId = computed(() => getAuthenticatedUserId());
 const hasValidSession = computed(() => userId.value != null);

@@ -16,8 +16,8 @@ const app = createApp(App);
 const pinia = createPinia();
 const head = createHead();
 
-app.use(router);
 app.use(pinia);
+app.use(router);
 app.use(i18n);
 app.use(head);
 

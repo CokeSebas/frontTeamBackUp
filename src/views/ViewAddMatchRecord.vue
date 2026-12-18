@@ -81,22 +81,34 @@
               </label>
               <input
                 id="tournament-name"
-                v-model.trim="form.tournamentName"
+                v-model="form.tournamentName"
+                :readonly="runOpened"
+                :disabled="busy"
                 class="form-control"
                 type="text"
                 autocomplete="organization"
                 placeholder="Ej: Liga semanal, Regional..."
-                maxlength="150"
                 @input="validationError = ''"
               >
               <small class="field-help">
-                {{ $t('matchRecordSection.nameTournamentTip') }}
+                {{ t('matchRecordSection.runNameHelp') }}
               </small>
             </div>
+            <button
+              v-if="!runOpened"
+              type="button"
+              class="button button-primary"
+              :disabled="busy || !form.tournamentName.trim()"
+              @click="openRun()"
+            >
+              {{ t(opening ? 'matchRecordSection.openingRun' : 'matchRecordSection.openRun') }}
+            </button>
           </section>
 
           <p
             v-if="validationError"
+            ref="errorMessage"
+            tabindex="-1"
             class="validation-message"
             role="alert"
             aria-live="assertive"
@@ -104,219 +116,260 @@
             {{ validationError }}
           </p>
 
-          <div class="matches-list">
-            <article
-              v-for="(match, matchIndex) in form.matches"
-              :key="match.clientId"
-              class="match-card"
-            >
-              <header class="match-header">
-                <div class="match-heading">
-                  <span class="round-badge">
-                    {{ $t('matchRecordSection.round') }}
-                    {{ matchIndex + 1 }}
-                  </span>
+          <p v-if="statusMessage" role="status">{{ statusMessage }}</p>
 
-                  <h2>
-                    {{
-                      match.opponentName
-                        ? `vs ${match.opponentName}`
-                        : '...'
-                    }}
-                  </h2>
-                </div>
+          <fieldset class="run-editor" :disabled="busy" :aria-busy="busy">
+            <div class="matches-list">
+              <article
+                v-for="match in [team, ...form.matches]"
+                :key="match.clientId"
+                class="match-card"
+              >
+                <header v-if="match !== team" class="match-header">
+                  <div class="match-heading">
+                    <span class="round-badge">
+                      {{ $t('matchRecordSection.round') }}
+                      {{ match.round }}
+                    </span>
 
-                <button
-                  v-if="form.matches.length > 1"
-                  type="button"
-                  class="button button-remove"
-                  :aria-label="`Eliminar ronda ${matchIndex + 1}`"
-                  title="Eliminar ronda"
-                  @click="removeMatch(matchIndex)"
-                >
-                  <span aria-hidden="true">✕</span>
-                </button>
-              </header>
+                    <h2>
+                      {{
+                        match.opponentName
+                          ? `vs ${match.opponentName}`
+                          : '...'
+                      }}
+                    </h2>
+                  </div>
 
-              <div class="match-fields">
-                <div class="field-group">
-                  <label :for="`opponent-${match.clientId}`">
-                    {{ $t('matchRecordSection.oponente') }}
-                  </label>
-                  <input
-                    :id="`opponent-${match.clientId}`"
-                    v-model.trim="match.opponentName"
-                    class="form-control"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Oponente"
-                    maxlength="120"
-                    @input="validationError = ''"
+                  <button
+                    v-if="!match.saved"
+                    type="button"
+                    class="button button-remove"
+                    :aria-label="t('matchRecordSection.discardRound', { round: match.round })"
+                    :title="t('matchRecordSection.discardRound', { round: match.round })"
+                    @click="removeMatch(match)"
                   >
-                </div>
+                    <span aria-hidden="true">✕</span>
+                  </button>
+                </header>
 
-                <div class="field-group">
-                  <label :for="`result-${match.clientId}`">
-                    {{ $t('matchRecordSection.result') }}
-                  </label>
-                  <select
-                    :id="`result-${match.clientId}`"
-                    v-model="match.result"
-                    class="form-control"
-                    :class="
-                      match.result
-                        ? `result-${match.result}`
-                        : ''
-                    "
-                    @change="validationError = ''"
-                  >
-                    <option value="" disabled>
-                      {{ $t('matchRecordSection.result') }}
-                    </option>
-                    <option value="win">
-                      {{ $t('matchRecordSection.victory') }}
-                    </option>
-                    <option value="loss">
-                      {{ $t('matchRecordSection.defeat') }}
-                    </option>
-                    <option value="tie">
-                      {{ $t('matchRecordSection.draw') }}
-                    </option>
-                  </select>
-                </div>
-              </div>
-
-              <fieldset class="pokemon-section">
-                <legend>
-                  <span>{{  $t('matchRecordSection.teamPokemon') }}</span>
-                  <span class="pokemon-progress">
-                    {{ getSelectedPokemonCount(match) }}
-                    / {{ POKEMON_SLOTS }}
-                  </span>
-                </legend>
-
-                <div class="pokemon-grid">
-                  <div
-                    v-for="(_, pokemonIndex) in match.pokemons"
-                    :key="`${match.clientId}-${pokemonIndex}`"
-                    class="field-group pokemon-field"
-                  >
-                    <label
-                      :for="getPokemonInputId(match, pokemonIndex)"
+                <div v-if="match !== team" class="match-fields" :class="{ 'match-fields--draft': !match.saved }">
+                  <div v-if="!match.saved" class="field-group">
+                    <label :for="`round-${match.clientId}`">{{ t('matchRecordSection.round') }}</label>
+                    <input
+                      :id="`round-${match.clientId}`"
+                      v-model.number="match.round"
+                      class="form-control"
+                      type="number"
+                      min="1"
+                      step="1"
                     >
-                      Pokémon {{ pokemonIndex + 1 }}
+                  </div>
+                  <div class="field-group">
+                    <label :for="`opponent-${match.clientId}`">
+                      {{ $t('matchRecordSection.oponente') }}
                     </label>
+                    <input
+                      :id="`opponent-${match.clientId}`"
+                      v-model.trim="match.opponentName"
+                      class="form-control"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Oponente"
+                      maxlength="120"
+                      @input="validationError = ''"
+                    >
+                  </div>
 
-                    <div class="autocomplete">
-                      <input
-                        :id="getPokemonInputId(match, pokemonIndex)"
-                        v-model="match.pokemons[pokemonIndex].name"
-                        class="form-control"
-                        type="text"
-                        autocomplete="off"
-                        placeholder="Pokémon"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        :aria-expanded="
-                          isAutocompleteOpen(match, pokemonIndex)
-                        "
-                        :aria-controls="
-                          getSuggestionListId(match, pokemonIndex)
-                        "
-                        @input="
-                          onPokemonInput(matchIndex, pokemonIndex)
-                        "
-                        @focus="
-                          openAutocomplete(matchIndex, pokemonIndex)
-                        "
-                        @keydown="
-                          onPokemonKeyDown(
-                            $event,
-                            matchIndex,
-                            pokemonIndex
-                          )
-                        "
-                      >
+                  <div class="field-group">
+                    <label :for="`result-${match.clientId}`">
+                      {{ $t('matchRecordSection.result') }}
+                    </label>
+                    <select
+                      :id="`result-${match.clientId}`"
+                      v-model="match.result"
+                      class="form-control"
+                      :class="
+                        match.result
+                          ? `result-${match.result}`
+                          : ''
+                      "
+                      @change="validationError = ''"
+                    >
+                      <option value="" disabled>
+                        {{ $t('matchRecordSection.result') }}
+                      </option>
+                      <option value="win">
+                        {{ $t('matchRecordSection.victory') }}
+                      </option>
+                      <option value="loss">
+                        {{ $t('matchRecordSection.defeat') }}
+                      </option>
+                      <option value="tie">
+                        {{ $t('matchRecordSection.draw') }}
+                      </option>
+                    </select>
+                  </div>
+                </div>
 
-                      <ul
-                        v-if="
-                          getSuggestions(matchIndex, pokemonIndex).length &&
-                          isAutocompleteOpen(match, pokemonIndex)
-                        "
-                        :id="getSuggestionListId(match, pokemonIndex)"
-                        class="suggestions"
-                        role="listbox"
+                <fieldset class="pokemon-section">
+                  <legend>
+                    <span>{{ t(match === team ? 'matchRecordSection.ownTeam' : 'matchRecordSection.opponentTeam') }}</span>
+                    <span class="pokemon-progress">
+                      {{ getSelectedPokemonCount(match) }}
+                      / {{ POKEMON_SLOTS }}
+                    </span>
+                  </legend>
+
+                  <div class="pokemon-grid">
+                    <div
+                      v-for="(_, pokemonIndex) in match.pokemons"
+                      :key="`${match.clientId}-${pokemonIndex}`"
+                      class="field-group pokemon-field"
+                    >
+                      <label
+                        :for="getPokemonInputId(match, pokemonIndex)"
                       >
-                        <li
-                          v-for="(pokemon, suggestionIndex) in
-                            getSuggestions(matchIndex, pokemonIndex)"
-                          :key="pokemon.id"
-                          class="suggestion-item"
-                          :class="{
-                            active:
-                              suggestionIndex === activeSuggestionIndex
-                          }"
-                          role="option"
-                          :aria-selected="
-                            suggestionIndex === activeSuggestionIndex
+                        Pokémon {{ pokemonIndex + 1 }}
+                      </label>
+
+                      <div class="autocomplete">
+                        <input
+                          :id="getPokemonInputId(match, pokemonIndex)"
+                          v-model="match.pokemons[pokemonIndex].name"
+                          class="form-control"
+                          type="text"
+                          autocomplete="off"
+                          placeholder="Pokémon"
+                          role="combobox"
+                          aria-autocomplete="list"
+                          :aria-expanded="
+                            isAutocompleteOpen(match, pokemonIndex)
                           "
-                          @mousedown.prevent="
-                            selectPokemon(
-                              matchIndex,
-                              pokemonIndex,
-                              pokemon
+                          :aria-controls="
+                            getSuggestionListId(match, pokemonIndex)
+                          "
+                          @input="
+                            onPokemonInput(match, pokemonIndex)
+                          "
+                          @focus="
+                            openAutocomplete(match, pokemonIndex)
+                          "
+                          @keydown="
+                            onPokemonKeyDown(
+                              $event,
+                              match,
+                              pokemonIndex
                             )
                           "
                         >
-                          <img
-                            v-if="pokemon.imageUrl"
-                            :src="pokemon.imageUrl"
-                            class="pokemon-thumb"
-                            :alt="`Imagen de ${pokemon.name}`"
-                            width="32"
-                            height="32"
-                            loading="lazy"
+
+                        <ul
+                          v-if="
+                            getSuggestions(match, pokemonIndex).length &&
+                            isAutocompleteOpen(match, pokemonIndex)
+                          "
+                          :id="getSuggestionListId(match, pokemonIndex)"
+                          class="suggestions"
+                          role="listbox"
+                        >
+                          <li
+                            v-for="(pokemon, suggestionIndex) in
+                              getSuggestions(match, pokemonIndex)"
+                            :key="pokemon.id"
+                            class="suggestion-item"
+                            :class="{
+                              active:
+                                suggestionIndex === activeSuggestionIndex
+                            }"
+                            role="option"
+                            :aria-selected="
+                              suggestionIndex === activeSuggestionIndex
+                            "
+                            @mousedown.prevent="
+                              selectPokemon(
+                                match,
+                                pokemonIndex,
+                                pokemon
+                              )
+                            "
                           >
-                          <span>{{ pokemon.name }}</span>
-                        </li>
-                      </ul>
+                            <img
+                              v-if="pokemon.imageUrl"
+                              :src="pokemon.imageUrl"
+                              class="pokemon-thumb"
+                              :alt="`Imagen de ${pokemon.name}`"
+                              width="32"
+                              height="32"
+                              loading="lazy"
+                            >
+                            <span>{{ pokemon.name }}</span>
+                          </li>
+                        </ul>
+                      </div>
+                      <img
+                        v-if="match.pokemons[pokemonIndex].image"
+                        :src="match.pokemons[pokemonIndex].image"
+                        class="pokemon-thumb"
+                        alt=""
+                        width="32"
+                        height="32"
+                      >
                     </div>
                   </div>
-                </div>
-              </fieldset>
-            </article>
-          </div>
+                </fieldset>
+                <button
+                  v-if="match === team"
+                  type="button"
+                  class="button button-save"
+                  :disabled="!teamDirty"
+                  @click="saveRun({ saveTeam: true })"
+                >
+                  {{ t('matchRecordSection.saveTeam') }}
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="button button-save"
+                  :disabled="!isDirty(match)"
+                  @click="saveRun({ rounds: [match] })"
+                >
+                  {{ t('matchRecordSection.saveRound', { round: match.round }) }}
+                </button>
+              </article>
+            </div>
 
-          <div class="secondary-actions">
-            <button
-              type="button"
-              class="button button-primary"
-              @click="addMatch"
-            >
-              <span class="button-icon" aria-hidden="true">+</span>
-              {{ $t('matchRecordSection.addOpponent') }}
-            </button>
-          </div>
+            <div class="secondary-actions">
+              <button
+                type="button"
+                class="button button-primary"
+                @click="addMatch"
+              >
+                <span class="button-icon" aria-hidden="true">+</span>
+                {{ $t('matchRecordSection.addOpponent') }}
+              </button>
+            </div>
 
-          <footer class="save-actions">
-            <button
-              type="submit"
-              class="button button-save"
-              :disabled="saving"
-              :aria-busy="saving"
-            >
-              <span
-                v-if="saving"
-                class="button-spinner"
-                aria-hidden="true"
-              />
-              {{
-                saving
-                  ? 'Guardando...'
-                  : t('matchRecordSection.saveRecord')
-              }}
-            </button>
-          </footer>
+            <footer class="save-actions">
+              <button
+                type="submit"
+                class="button button-save"
+                :disabled="!dirtyMatches.length || busy"
+                :aria-busy="saving"
+              >
+                <span
+                  v-if="saving"
+                  class="button-spinner"
+                  aria-hidden="true"
+                />
+                {{
+                  saving
+                    ? t('matchRecordSection.savingRun')
+                    : t('matchRecordSection.saveRounds')
+                }}
+              </button>
+            </footer>
+          </fieldset>
         </form>
       </section>
     </div>
@@ -330,13 +383,12 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
-  unref
+  unref,
+  watch
 } from 'vue';
-//import axios from 'axios';
 import api from '@/services/api';
 import Swal from 'sweetalert2';
-import { useRouter } from 'vue-router';
-import { jwtDecode } from 'jwt-decode';
+import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -351,13 +403,20 @@ const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 const { t } = useI18n();
 
 const loading = ref(true);
 const saving = ref(false);
+const opening = ref(false);
+const busy = computed(() => saving.value || opening.value);
+const runOpened = ref(false);
+const statusMessage = ref('');
 const loadingError = ref('');
 const validationError = ref('');
+const errorMessage = ref(null);
+watch(errorMessage, (element) => element?.focus(), { flush: 'post' });
 
 const pokemonList = ref([]);
 const activeSuggestionIndex = ref(-1);
@@ -370,30 +429,53 @@ const createClientId = () => {
   return `match-${Date.now()}-${clientIdSequence}`;
 };
 
-const createEmptyPokemon = () => ({
-  name: '',
-  id: null
+const createEmptyPokemon = () => ({ name: '', id: null, image: '' });
+
+const createPokemonGroup = (pokemons = []) => {
+  const ordered = [...pokemons].sort((first, second) => first.slot - second.slot);
+  return {
+    clientId: createClientId(),
+    pokemons: Array.from({ length: POKEMON_SLOTS }, (_, index) => {
+      const pokemon = ordered[index];
+      return pokemon
+        ? { name: pokemon.name, id: pokemon.id == null ? null : Number(pokemon.id), image: pokemon.image || '' }
+        : createEmptyPokemon();
+    })
+  };
+};
+
+const createMatch = (round, match = {}) => ({
+  ...createPokemonGroup(match.pokemons),
+  round,
+  opponentName: match.opponentName || '',
+  result: VALID_RESULTS.has(match.result) ? match.result : '',
+  saved: null
 });
 
-const createSuggestionsRow = () =>
-  Array.from({ length: POKEMON_SLOTS }, () => []);
+const team = ref(createPokemonGroup());
+const savedTeam = ref('[]');
+const form = ref({ tournamentName: '', matches: [] });
+const suggestions = ref({});
 
-const createMatch = () => ({
-  clientId: createClientId(),
-  opponentName: '',
-  result: '',
-  pokemons: Array.from(
-    { length: POKEMON_SLOTS },
-    createEmptyPokemon
-  )
+const teamIds = computed(() =>
+  team.value.pokemons.filter((pokemon) => pokemon.id != null).map((pokemon) => pokemon.id)
+);
+const teamFingerprint = () => JSON.stringify(teamIds.value);
+const hasUnselectedTeamPokemon = () =>
+  team.value.pokemons.some((pokemon) => pokemon.id == null && pokemon.name.trim());
+const teamDirty = computed(() =>
+  teamFingerprint() !== savedTeam.value || hasUnselectedTeamPokemon()
+);
+
+const serializeMatch = (match) => ({
+  round: match.round,
+  opponentName: match.opponentName.trim(),
+  result: match.result,
+  pokemons: match.pokemons.map(({ id, name }) => ({ id, name: name.trim() }))
 });
-
-const form = ref({
-  tournamentName: '',
-  matches: [createMatch()]
-});
-
-const suggestions = ref([createSuggestionsRow()]);
+const isDirty = (match) => match.saved !== JSON.stringify(serializeMatch(match));
+const dirtyMatches = computed(() => form.value.matches.filter(isDirty));
+const saveAll = () => saveRun({ rounds: dirtyMatches.value });
 
 const getSelectedPokemonCount = (match) =>
   match.pokemons.filter(
@@ -431,76 +513,23 @@ const isAutocompleteOpen = (match, pokemonIndex) =>
   activeAutocompleteId.value ===
   getAutocompleteId(match, pokemonIndex);
 
-const getSuggestions = (matchIndex, pokemonIndex) =>
-  suggestions.value[matchIndex]?.[pokemonIndex] || [];
-
-const ensureSuggestionSlot = (matchIndex, pokemonIndex) => {
-  if (!suggestions.value[matchIndex]) {
-    suggestions.value[matchIndex] = createSuggestionsRow();
-  }
-
-  if (!Array.isArray(suggestions.value[matchIndex][pokemonIndex])) {
-    suggestions.value[matchIndex][pokemonIndex] = [];
-  }
-};
-
-const normalizePokemonSlot = (pokemon) => ({
-  name: String(pokemon?.name || ''),
-  id: pokemon?.id ?? null
-});
-
-const normalizeMatch = (match) => {
-  const sourcePokemons = Array.isArray(match?.pokemons)
-    ? match.pokemons
-    : [];
-
-  const normalizedPokemons = Array.from(
-    { length: POKEMON_SLOTS },
-    (_, index) => normalizePokemonSlot(sourcePokemons[index])
-  );
-
-  return {
-    clientId: createClientId(),
-    opponentName: String(match?.opponentName || ''),
-    result: VALID_RESULTS.has(match?.result)
-      ? match.result
-      : '',
-    pokemons: normalizedPokemons
-  };
-};
+const getSuggestions = (match, pokemonIndex) =>
+  suggestions.value[getAutocompleteId(match, pokemonIndex)] || [];
 
 const restorePendingForm = () => {
   try {
-    const savedForm = localStorage.getItem('pendingMatchForm');
+    const pending = JSON.parse(localStorage.getItem('pendingMatchForm'));
+    if (!pending) return;
 
-    if (!savedForm) {
-      return;
-    }
-
-    const parsed = JSON.parse(savedForm);
-    const matches = Array.isArray(parsed?.matches)
-      ? parsed.matches.map(normalizeMatch)
-      : [];
-
-    form.value = {
-      tournamentName: String(parsed?.tournamentName || ''),
-      matches: matches.length ? matches : [createMatch()]
-    };
-
-    suggestions.value = form.value.matches.map(
-      createSuggestionsRow
+    form.value.tournamentName = pending.tournamentName || '';
+    form.value.matches = (pending.matches || []).map((match, index) =>
+      createMatch(match.round ?? index + 1, match)
     );
-  } catch (error) {
-    console.error('Error restaurando el formulario:', error);
-
-    try {
-      localStorage.removeItem('pendingMatchForm');
-    } catch (storageError) {
-      console.error(
-        'No se pudo limpiar el formulario guardado:',
-        storageError
-      );
+    if (pending.team) {
+      team.value.pokemons = pending.team;
     }
+  } catch (error) {
+    console.error('Error restoring pending run:', error);
   }
 };
 
@@ -555,7 +584,12 @@ const initializeView = async () => {
 
   try {
     await loadPokemons();
-    restorePendingForm();
+    if (typeof route.query.run === 'string') {
+      form.value.tournamentName = route.query.run;
+      await openRun();
+    } else {
+      restorePendingForm();
+    }
   } catch (error) {
     console.error('Error al cargar los Pokémon:', error);
     loadingError.value =
@@ -566,53 +600,41 @@ const initializeView = async () => {
 };
 
 const addMatch = () => {
-  form.value.matches.push(createMatch());
-  suggestions.value.push(createSuggestionsRow());
+  const nextRound = 1 + Math.max(0, ...form.value.matches.map(({ round }) =>
+    Number.isInteger(round) ? round : 0
+  ));
+  form.value.matches.push(createMatch(nextRound));
   validationError.value = '';
   closeSuggestions();
 };
 
-const removeMatch = (matchIndex) => {
-  if (form.value.matches.length <= 1) {
-    return;
-  }
+const removeMatch = (match) => {
+  if (match.saved) return;
 
-  form.value.matches.splice(matchIndex, 1);
-  suggestions.value.splice(matchIndex, 1);
+  form.value.matches = form.value.matches.filter((entry) => entry !== match);
   validationError.value = '';
   closeSuggestions();
 };
 
-const openAutocomplete = (matchIndex, pokemonIndex) => {
-  const match = form.value.matches[matchIndex];
-
-  if (!match) {
-    return;
-  }
-
+const openAutocomplete = (match, pokemonIndex) => {
   activeAutocompleteId.value =
     getAutocompleteId(match, pokemonIndex);
   activeSuggestionIndex.value = -1;
 
-  onPokemonInput(matchIndex, pokemonIndex, false);
+  onPokemonInput(match, pokemonIndex, false);
 };
 
 const onPokemonInput = (
-  matchIndex,
+  match,
   pokemonIndex,
   clearSelectedId = true
 ) => {
-  const pokemonSlot =
-    form.value.matches[matchIndex]?.pokemons?.[pokemonIndex];
-
-  if (!pokemonSlot) {
-    return;
-  }
-
-  ensureSuggestionSlot(matchIndex, pokemonIndex);
+  const pokemonSlot = match.pokemons[pokemonIndex];
+  const autocompleteId = getAutocompleteId(match, pokemonIndex);
 
   if (clearSelectedId) {
     pokemonSlot.id = null;
+    pokemonSlot.image = '';
   }
 
   validationError.value = '';
@@ -621,11 +643,11 @@ const onPokemonInput = (
   const query = normalizeSearchText(pokemonSlot.name);
 
   if (query.length < 2) {
-    suggestions.value[matchIndex][pokemonIndex] = [];
+    suggestions.value[autocompleteId] = [];
     return;
   }
 
-  suggestions.value[matchIndex][pokemonIndex] =
+  suggestions.value[autocompleteId] =
     pokemonList.value
       .filter((pokemon) => pokemon.searchName.includes(query))
       .sort((firstPokemon, secondPokemon) => {
@@ -646,30 +668,24 @@ const onPokemonInput = (
 };
 
 const selectPokemon = (
-  matchIndex,
+  match,
   pokemonIndex,
   pokemon
 ) => {
-  const match = form.value.matches[matchIndex];
-
-  if (!match) {
-    return;
-  }
-
   match.pokemons[pokemonIndex] = {
     name: pokemon.name,
-    id: pokemon.id
+    id: Number(pokemon.id),
+    image: pokemon.imageUrl || pokemon.image || ''
   };
 
-  ensureSuggestionSlot(matchIndex, pokemonIndex);
-  suggestions.value[matchIndex][pokemonIndex] = [];
+  delete suggestions.value[getAutocompleteId(match, pokemonIndex)];
   validationError.value = '';
   closeSuggestions();
 };
 
 const onPokemonKeyDown = (
   event,
-  matchIndex,
+  match,
   pokemonIndex
 ) => {
   if (event.key === 'Escape') {
@@ -684,7 +700,7 @@ const onPokemonKeyDown = (
   }
 
   const suggestionList =
-    getSuggestions(matchIndex, pokemonIndex);
+    getSuggestions(match, pokemonIndex);
 
   if (event.key === 'Enter') {
     event.preventDefault();
@@ -694,7 +710,7 @@ const onPokemonKeyDown = (
       suggestionList[activeSuggestionIndex.value]
     ) {
       selectPokemon(
-        matchIndex,
+        match,
         pokemonIndex,
         suggestionList[activeSuggestionIndex.value]
       );
@@ -739,173 +755,129 @@ const handleClickOutside = (event) => {
   }
 };
 
-const showValidationError = async (message) => {
-  validationError.value = message;
+const getAuthData = () => {
+  const session = authStore.getSessionIdentity();
+  if (!session) throw new Error('INVALID_USER_TOKEN');
 
-  await Swal.fire({
-    title: 'Error',
-    text: message,
-    icon: 'error'
-  });
+  const config = session.token ? { headers: { Authorization: 'Bearer ' + session.token } } : {};
+  return { userId: session.userId, config };
 };
 
-const validateForm = () => {
-  const tournamentName = form.value.tournamentName.trim();
+const redirectToLogin = (query) => router.push({
+  path: '/login',
+  query: { redirect: router.resolve({ name: 'ViewAddMatchRecord', query }).fullPath }
+});
 
-  if (!tournamentName) {
-    return 'Falta torneo';
+const openRun = async () => {
+  const name = form.value.tournamentName;
+  if (busy.value || runOpened.value || !name.trim()) return;
+
+  validationError.value = '';
+  statusMessage.value = '';
+  opening.value = true;
+  try {
+    if (teamDirty.value || dirtyMatches.value.length) {
+      const { isConfirmed } = await Swal.fire({
+        text: t('matchRecordSection.replaceDraft'),
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: t('matchRecordSection.openRun')
+      });
+      if (!isConfirmed) return;
+    }
+
+    if (!authStore.getSessionIdentity()) {
+      await redirectToLogin({ run: name });
+      return;
+    }
+
+    const { userId, config } = getAuthData();
+    const { data } = await api.post(buildApiUrl('matches/run-detail'), { userId, name }, config);
+
+    team.value = createPokemonGroup(data.team);
+    savedTeam.value = teamFingerprint();
+    form.value = {
+      tournamentName: data.tournamentName,
+      matches: data.matches.map((entry) => {
+        const match = createMatch(entry.round, entry);
+        match.saved = JSON.stringify(serializeMatch(match));
+        return match;
+      })
+    };
+    runOpened.value = true;
+    suggestions.value = {};
+    closeSuggestions();
+  } catch (error) {
+    validationError.value = error.response?.data?.message || t('matchRecordSection.openRunError');
+  } finally {
+    opening.value = false;
   }
+};
 
-  for (
-    let matchIndex = 0;
-    matchIndex < form.value.matches.length;
-    matchIndex += 1
-  ) {
-    const match = form.value.matches[matchIndex];
-    const round = matchIndex + 1;
-
-    if (!match.opponentName.trim()) {
-      return `Falta el oponente de la ronda ${round}`;
+const validateRounds = (rounds) => {
+  for (const match of rounds) {
+    const { round, opponentName, result, pokemons } = match;
+    if (!Number.isInteger(round) || round < 1 ||
+        form.value.matches.some((other) => other !== match && other.round === round)) {
+      return t('matchRecordSection.invalidRound');
     }
-
-    if (!VALID_RESULTS.has(match.result)) {
-      return `Falta el resultado de la ronda ${round}`;
-    }
-
-    const hasIncompletePokemon = match.pokemons.some(
-      (pokemon) =>
-        !pokemon.name.trim() ||
-        pokemon.id == null
-    );
-
-    if (hasIncompletePokemon) {
-      return `Completa los 6 Pokémon de la ronda ${round}`;
+    if (!opponentName.trim() || !VALID_RESULTS.has(result) ||
+        pokemons.some(({ id, name }) => !Number.isInteger(id) || !name.trim())) {
+      return t('matchRecordSection.incompleteRound', { round });
     }
   }
-
   return '';
 };
 
-const createSerializableForm = () => ({
-  tournamentName: form.value.tournamentName.trim(),
-  matches: form.value.matches.map((match) => ({
-    opponentName: match.opponentName.trim(),
-    result: match.result,
-    pokemons: match.pokemons.map((pokemon) => ({
-      name: pokemon.name.trim(),
-      id: pokemon.id
-    }))
-  }))
-});
+const saveRun = async ({ saveTeam = false, rounds = [] }) => {
+  if (busy.value || (!saveTeam && !rounds.length)) return;
 
-const redirectToLogin = async () => {
-  try {
-    localStorage.setItem(
-      'pendingMatchForm',
-      JSON.stringify(createSerializableForm())
-    );
-  } catch (error) {
-    console.error(
-      'No se pudo guardar temporalmente el formulario:',
-      error
-    );
-  }
-
-  await router.push({
-    path: '/login',
-    query: {
-      redirect: router.currentRoute.value.fullPath
-    }
-  });
-};
-
-const saveAll = async () => {
-  if (saving.value) {
-    return;
-  }
-
-  validationError.value = '';
-
-  const validationMessage = validateForm();
-
-  if (validationMessage) {
-    await showValidationError(validationMessage);
-    return;
-  }
-
-  if (!authStore.isAuthenticated || !authStore.token) {
-    await redirectToLogin();
-    return;
-  }
+  const tournamentName = form.value.tournamentName;
+  statusMessage.value = '';
+  validationError.value = !tournamentName.trim()
+    ? t('matchRecordSection.missingRunName')
+    : saveTeam && hasUnselectedTeamPokemon()
+      ? t('matchRecordSection.invalidTeam')
+      : validateRounds(rounds);
+  if (validationError.value) return;
 
   saving.value = true;
-
   try {
-    const decodedToken = jwtDecode(authStore.token);
-    const userId = decodedToken?.userId;
-
-    if (userId == null) {
-      throw new Error('INVALID_USER_TOKEN');
+    if (!authStore.getSessionIdentity()) {
+      try {
+        localStorage.setItem('pendingMatchForm', JSON.stringify({
+          tournamentName,
+          team: team.value.pokemons,
+          matches: form.value.matches.map(serializeMatch)
+        }));
+      } catch (error) {
+        console.error('Error saving pending run:', error);
+      }
+      await redirectToLogin();
+      return;
     }
 
-    const serializableForm = createSerializableForm();
+    const { userId, config } = getAuthData();
+    const payload = { userId, tournamentName };
+    if (saveTeam) payload.teamPokemonIds = teamIds.value;
+    if (rounds.length) payload.matches = rounds.map(serializeMatch);
 
-    const payload = {
-      tournamentName: serializableForm.tournamentName,
-      userId,
-      matches: serializableForm.matches.map(
-        (match, matchIndex) => ({
-          opponentName: match.opponentName,
-          result: match.result,
-          round: matchIndex + 1,
-          pokemons: match.pokemons
-        })
-      )
-    };
+    const { data } = await api.patch(buildApiUrl('matches/run'), payload, config);
+    if (data?.saved !== true) throw new Error('RUN_NOT_SAVED');
 
-    await api.post(
-      buildApiUrl('matches/bulk'),
-      payload,
-      {
-        headers: {
-          Authorization: `Bearer ${authStore.token}`
-        }
-      }
-    );
-
+    runOpened.value = true;
+    if (saveTeam) savedTeam.value = teamFingerprint();
+    rounds.forEach((match, index) => {
+      match.saved = JSON.stringify(payload.matches[index]);
+    });
+    statusMessage.value = t('matchRecordSection.saveRecordSuccess');
     try {
       localStorage.removeItem('pendingMatchForm');
-    } catch (storageError) {
-      console.error(
-        'No se pudo limpiar el formulario guardado:',
-        storageError
-      );
+    } catch (error) {
+      console.error('Error clearing pending run:', error);
     }
-
-    await Swal.fire({
-      title: t('matchRecordSection.saveRecordSuccess'),
-      text: t('matchRecordSection.saveRecordText'),
-      icon: 'success',
-      timer: 1500,
-      timerProgressBar: true,
-      showConfirmButton: false
-    });
-
-    await router.push(
-      `/vgc/match-record/tournament/${userId}`
-    );
   } catch (error) {
-    console.error('Error al guardar el registro:', error);
-
-    const message =
-      error?.response?.data?.message ||
-      'No se pudo guardar';
-
-    await Swal.fire({
-      title: 'Error',
-      text: message,
-      icon: 'error'
-    });
+    validationError.value = error.response?.data?.message || t('matchRecordSection.saveRunError');
   } finally {
     saving.value = false;
   }
@@ -922,8 +894,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped src="@/assets/styles/match-record-common.css"></style>
-
 <style scoped>
+.run-editor {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
 .match-record-page {
   --page-bg: #faf8ff;
   --card-bg: rgba(255, 255, 255, 0.94);
@@ -1080,6 +1058,11 @@ onBeforeUnmount(() => {
   border-radius: 16px;
   background:
     linear-gradient(135deg, var(--accent-soft), transparent 70%);
+}
+
+.tournament-panel > .button,
+.match-card > .button {
+  margin-top: 0.75rem;
 }
 
 .field-group {
@@ -1245,6 +1228,10 @@ select.form-control.result-tie {
     minmax(190px, 0.6fr);
   gap: 1rem;
   margin-bottom: 1.35rem;
+}
+
+.match-fields--draft {
+  grid-template-columns: minmax(80px, 0.4fr) minmax(0, 1.4fr) minmax(150px, 0.6fr);
 }
 
 .pokemon-section {

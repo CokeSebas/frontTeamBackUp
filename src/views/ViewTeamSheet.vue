@@ -804,6 +804,7 @@
 <script>
   //import axios from 'axios';
   import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
   import Swal from 'sweetalert2';
   import { useHead } from '@vueuse/head';
 
@@ -1202,14 +1203,6 @@
           : baseUrl;
       },
 
-      getStoredToken() {
-        try {
-          return localStorage.getItem('token') || '';
-        } catch (error) {
-          console.warn('No se pudo leer el token de sesión:', error);
-          return '';
-        }
-      },
 
       persistForm(formData) {
         try {
@@ -1301,9 +1294,9 @@
           let response;
 
           if (this.type === 'private') {
-            const token = this.getStoredToken();
+            const session = useAuthStore().getSessionIdentity();
 
-            if (!token) {
+            if (!session) {
               throw new Error('AUTH_REQUIRED');
             }
 
@@ -1311,7 +1304,7 @@
               this.buildApiUrl(`teams/teamsheet-user/${cleanId}`),
               {
                 headers: {
-                  Authorization: `Bearer ${token}`
+                  ...(session.token ? { Authorization: 'Bearer ' + session.token } : {})
                 }
               }
             );

@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { API_URL } from '@/config/config';
+import { enableApiCookies } from './googleSession.mjs';
 import { prepareTournamentRequest } from './tournamentRequests.mjs';
 
 const api = axios.create({
@@ -9,6 +11,8 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+  enableApiCookies(config, API_URL, window.location.origin);
+
   const token = localStorage.getItem('token');
   const isProtectedResource = /(?:^|\/)(?:users|pokemon|teams)(?:\/|[?#]|$)/.test(config.url || '');
 

@@ -182,18 +182,18 @@
               </div>
 
               <div
-                v-if="team.pokemonImages.length"
+                v-if="team.pokemonSlots.length"
                 class="pokemon-list"
                 :aria-label="`Pokémon del equipo ${team.team_name || ''}`"
               >
                 <div
-                  v-for="(pokemonImage, index) in team.pokemonImages"
-                  :key="`${team._key}-pokemon-${index}`"
+                  v-for="({ position, pokemonUrl, itemUrl }, index) in team.pokemonSlots"
+                  :key="`${team._key}-pokemon-${position}`"
                   class="pokemon-slot"
                 >
                   <img
                     class="pokemon-slot__image"
-                    :src="pokemonImage"
+                    :src="pokemonUrl"
                     :alt="`Pokémon ${index + 1} de ${team.team_name || 'este equipo'}`"
                     width="52"
                     height="52"
@@ -201,6 +201,7 @@
                     decoding="async"
                     @error="handleImageError"
                   >
+                  <EquippedItemIcon :url="itemUrl" />
                 </div>
               </div>
 
@@ -291,9 +292,12 @@ import api from '@/services/api';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 import logo from '@/assets/pokecircuit.png';
+import EquippedItemIcon from '@/components/EquippedItemIcon.vue';
+import { getTeamPokemonSlots } from '@/utils/teamPokemonSlots.mjs';
 
 export default {
   name: 'HomeView',
+  components: { EquippedItemIcon },
 
   inject: {
     apiUrl: {
@@ -379,17 +383,6 @@ export default {
     },
 
     normalizeTeam(team, index) {
-      const pokemonImages = [
-        team?.poke1,
-        team?.poke2,
-        team?.poke3,
-        team?.poke4,
-        team?.poke5,
-        team?.poke6
-      ]
-        .map((image) => String(image || '').trim())
-        .filter(Boolean);
-
       const teamName = String(team?.team_name || '').trim();
       const subFormatName = String(
         team?.subFormatName || ''
@@ -403,7 +396,7 @@ export default {
           `${teamName || 'team'}-${index}`,
         team_name: teamName,
         subFormatName,
-        pokemonImages
+        pokemonSlots: getTeamPokemonSlots(team)
       };
     },
 

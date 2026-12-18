@@ -399,8 +399,8 @@ import {
 } from 'vue';
 //import axios from 'axios';
 import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
-import { jwtDecode } from 'jwt-decode';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
@@ -531,27 +531,8 @@ const getAuthHeaders = () => {
     : {};
 };
 
-const getUserId = () => {
-  const token = getToken();
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const decodedToken = jwtDecode(token);
-
-    return (
-      decodedToken?.userId
-      ?? decodedToken?.id
-      ?? decodedToken?.sub
-      ?? null
-    );
-  } catch (error) {
-    console.error('Token inválido:', error);
-    return null;
-  }
-};
+const authStore = useAuthStore();
+const getUserId = () => authStore.getSessionIdentity()?.userId ?? null;
 
 const normalizeTournaments = (data) => {
   const source = Array.isArray(data)

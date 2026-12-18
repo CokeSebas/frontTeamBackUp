@@ -446,9 +446,6 @@ export default {
           ),
           {
             signal: controller.signal,
-            headers: {
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-            },
           }
         );
 

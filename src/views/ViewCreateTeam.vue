@@ -459,7 +459,6 @@ import {
 //import axios from 'axios';
 import api from '@/services/api';
 import Swal from 'sweetalert2';
-import { jwtDecode } from 'jwt-decode';
 import { useHead } from '@vueuse/head';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -826,22 +825,7 @@ const restoreStoredTeam = () => {
   }
 };
 
-const getAuthenticatedUserId = () => {
-  const token = authStore.token;
-
-  if (!authStore.isAuthenticated || !token) {
-    return null;
-  }
-
-  try {
-    const decodedToken = jwtDecode(token);
-
-    return decodedToken?.userId ?? decodedToken?.id ?? null;
-  } catch (error) {
-    console.error('Token inválido:', error);
-    return null;
-  }
-};
+const getAuthenticatedUserId = () => authStore.getSessionIdentity()?.userId ?? null;
 
 const redirectToLogin = async () => {
   localStorage.setItem(
@@ -938,9 +922,6 @@ const saveTeam = async () => {
       buildApiUrl('teams'),
       createPayload(userId),
       {
-        headers: {
-          Authorization: `Bearer ${authStore.token}`
-        },
         signal: requestController.signal
       }
     );

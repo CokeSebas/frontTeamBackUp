@@ -258,6 +258,7 @@
                   >
                     {{ getPokemonInitial(pokemon.name) }}
                   </span>
+                  <EquippedItemIcon :url="pokemon.itemUrl" />
                 </div>
               </div>
 
@@ -329,10 +330,12 @@ import {
 } from 'vue';
 //import axios from 'axios';
 import api from '@/services/api';
-import { jwtDecode } from 'jwt-decode';
+import { useAuthStore } from '@/stores/authStore';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import Paginator from '@/components/AppPaginator.vue';
+import EquippedItemIcon from '@/components/EquippedItemIcon.vue';
+import { getTeamPokemonSlots } from '@/utils/teamPokemonSlots.mjs';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";	
 
@@ -418,44 +421,7 @@ const buildApiUrl = (path) => {
   return `${baseUrl}/${cleanPath}`;
 };
 
-const getSessionData = () => {
-  let token = '';
-
-  try {
-    token = localStorage.getItem('token') || '';
-  } catch (error) {
-    console.error('No fue posible acceder a la sesión:', error);
-    return null;
-  }
-
-  if (!token) {
-    return null;
-  }
-
-  try {
-    const decodedToken = jwtDecode(token);
-    const userId =
-      decodedToken?.userId ??
-      decodedToken?.id ??
-      null;
-
-    const isExpired =
-      Number.isFinite(Number(decodedToken?.exp)) &&
-      Date.now() >= Number(decodedToken.exp) * 1000;
-
-    if (userId == null || isExpired) {
-      return null;
-    }
-
-    return {
-      token,
-      userId
-    };
-  } catch (error) {
-    console.error('Token inválido:', error);
-    return null;
-  }
-};
+const getSessionData = () => useAuthStore().getSessionIdentity();
 
 const normalizeArrayResponse = (data) => {
   if (Array.isArray(data)) {
@@ -508,19 +474,12 @@ const normalizeTeams = (data) =>
         team.teamId ??
         team.team_id;
 
-      const pokemons = [
-        team.poke1,
-        team.poke2,
-        team.poke3,
-        team.poke4,
-        team.poke5,
-        team.poke6
-      ]
-        .filter(Boolean)
-        .map((image, pokemonIndex) => ({
-          clientId: `${teamId ?? teamIndex}-${pokemonIndex}`,
-          image: String(image || '').trim(),
-          name: getPokemonNameFromUrl(image, pokemonIndex),
+      const pokemons = getTeamPokemonSlots(team)
+        .map(({ position, pokemonUrl, itemUrl }, pokemonIndex) => ({
+          clientId: `${teamId}-${position}`,
+          image: pokemonUrl.trim(),
+          itemUrl,
+          name: getPokemonNameFromUrl(pokemonUrl, pokemonIndex),
           imageError: false
         }));
 
@@ -644,9 +603,6 @@ const loadTeams = async () => {
     const response = await api.get(
       buildApiUrl(`teams/teams-user/${session.userId}`),
       {
-        headers: {
-          Authorization: `Bearer ${session.token}`
-        },
         signal: controller.signal
       }
     );
@@ -1006,6 +962,7 @@ onBeforeUnmount(() => {
 }
 
 .pokemon-slot {
+  position: relative;
   display: grid;
   min-width: 0;
   aspect-ratio: 1;

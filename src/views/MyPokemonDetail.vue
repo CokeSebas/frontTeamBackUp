@@ -364,6 +364,7 @@ Timid Nature
 <script>
 //import axios from 'axios';
 import api from '@/services/api';
+import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
@@ -532,7 +533,6 @@ export default {
 
     async getPokeDetail(trackEvent = true) {
       const pokemonId = String(this.id ?? '').trim();
-      const token = this.getAuthToken();
 
       if (!pokemonId) {
         this.pokemon = null;
@@ -542,7 +542,7 @@ export default {
         return;
       }
 
-      if (!token) {
+      if (!useAuthStore().getSessionIdentity()) {
         this.pokemon = null;
         this.isLoading = false;
         this.errorMessage =
@@ -565,9 +565,7 @@ export default {
             `pokemon/poke-user/${encodeURIComponent(pokemonId)}`
           ),
           {
-            headers: {
-              Authorization: `Bearer ${token}`
-            },
+            headers: this.getAuthHeaders(),
             signal: controller.signal
           }
         );
@@ -797,9 +795,8 @@ export default {
         return;
       }
 
-      const token = this.getAuthToken();
 
-      if (!token) {
+      if (!useAuthStore().getSessionIdentity()) {
         await Swal.fire(
           this.$t('responseApisSeccion.error'),
           'Tu sesión expiró. Inicia sesión nuevamente.',
@@ -828,9 +825,7 @@ export default {
           ),
           payload,
           {
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
+            headers: this.getAuthHeaders(),
           }
         );
 
