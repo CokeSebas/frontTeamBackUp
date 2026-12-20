@@ -1,8 +1,8 @@
-//import axios from 'axios';
 import api from '@/services/api';
 
-export async function trackAppEvent(apiUrl, datos) {
-  console.log('trackAppEvent called with:', datos);
+export async function trackAppEvent(datos) {
+  if (process.env.NODE_ENV !== 'production' ||
+      ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) return;
 
   const params = {
     eventType: datos.type ? datos.type : null,
@@ -12,15 +12,8 @@ export async function trackAppEvent(apiUrl, datos) {
     userAgent: datos.userAgent ? datos.userAgent : null,
   };
 
-
   try {
-    await api.post(`${apiUrl}app-events`, {
-      eventType: params.eventType,
-      teamName: params.teamName,
-      actionType: params.actionType,
-      language: params.language,
-      userAgent: params.userAgent,
-    });
+    await api.post('app-events', params);
   } catch (error) {
     console.error('Error registrando evento:', error);
   }

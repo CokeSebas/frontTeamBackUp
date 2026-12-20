@@ -248,8 +248,8 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { pokemonService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 
@@ -265,10 +265,7 @@ export default {
   },
 
   inject: {
-    apiUrl: {
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       default: null
     },
     mode: {
@@ -356,19 +353,6 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path) {
-      const baseUrl = String(unref(this.apiUrl) || '')
-        .trim()
-        .replace(/\/+$/, '');
-
-      const cleanPath = String(path || '')
-        .trim()
-        .replace(/^\/+/, '');
-
-      return baseUrl
-        ? `${baseUrl}/${cleanPath}`
-        : `/${cleanPath}`;
-    },
 
     normalizePokemon(data) {
       if (!data || typeof data !== 'object') {
@@ -385,15 +369,9 @@ export default {
     },
 
     getErrorMessage(error) {
-      return error?.response?.data?.message ||
-        error?.response?.data?.error ||
+      return getApiErrorMessage(error) ||
         this.$t('responseApisSeccion.loadingDataError') ||
         'No se pudo cargar el Pokémon.';
-    },
-
-    isCanceledRequest(error) {
-      return error?.name === 'CanceledError' ||
-        error?.code === 'ERR_CANCELED';
     },
 
     async getPokeDetail(trackEvent = true) {
@@ -416,25 +394,16 @@ export default {
       this.imageError = false;
 
       try {
-        const response = await api.get(
-          this.buildApiUrl(
-            `pokemon/${encodeURIComponent(pokemonId)}`
-          ),
-          {
-            signal: controller.signal
-          }
-        );
+        const response = await pokemonService.getById(pokemonId, {
+          signal: controller.signal
+        });
 
         if (this.requestController !== controller) {
           return;
         }
 
-        const responseData = response?.data;
-        const rawPokemon = Array.isArray(responseData)
-          ? responseData[0]
-          : responseData?.data?.[0] ||
-            responseData?.data ||
-            null;
+        const payload = response.data;
+        const rawPokemon = Array.isArray(payload) ? payload[0] : payload;
 
         const normalizedPokemon =
           this.normalizePokemon(rawPokemon);
@@ -450,7 +419,7 @@ export default {
         if (trackEvent) {
           void this.registerViewEvent();
 
-          void this.trackAppEventSafely({
+          void trackAppEvent({
             userAgent: navigator.userAgent,
             date: new Date().toISOString(),
             type: 'pokemon_detail',
@@ -461,7 +430,7 @@ export default {
 
         }
       } catch (error) {
-        if (this.isCanceledRequest(error)) {
+        if (isCanceledRequest(error)) {
           return;
         }
 
@@ -534,14 +503,6 @@ export default {
           'No se pudo registrar el evento de visualización:',
           error
         );
-      }
-    },
-
-    async trackAppEventSafely(eventData) {
-      try {
-        await trackAppEvent(this.apiUrl, eventData);
-      } catch (error) {
-        console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
     },
 

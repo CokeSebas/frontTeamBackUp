@@ -17,10 +17,11 @@
           width="42"
           height="42"
         />
-        <span class="brand-text">PokeCircuit</span>
+        <span v-if="!minimal" class="brand-text">PokeCircuit</span>
       </router-link>
 
       <button
+        v-if="!minimal"
         class="navbar-toggler"
         type="button"
         data-bs-toggle="collapse"
@@ -32,8 +33,8 @@
         <span class="navbar-toggler-icon"></span>
       </button>
 
-      <div id="mainNavbar" class="collapse navbar-collapse">
-        <ul class="navbar-nav me-auto mb-3 mb-lg-0">
+      <div :id="minimal ? undefined : 'mainNavbar'" :class="minimal ? 'minimal-controls' : 'collapse navbar-collapse'">
+        <ul v-if="!minimal" class="navbar-nav me-auto mb-3 mb-lg-0">
           <li v-for="item in publicNavigation" :key="item.to" class="nav-item">
             <router-link class="nav-link" :to="item.to" @click="closeMobileMenu">
               {{ $t(item.label) }}
@@ -97,7 +98,7 @@
             </ul>
           </li>
 
-          <li class="nav-item">
+          <li v-if="!minimal" class="nav-item">
             <router-link
               to="/guide"
               class="btn btn-outline-secondary action-button help-button"
@@ -119,7 +120,7 @@
           </li>
 
           <!-- NOTIFICACIONES -->
-          <li class="nav-item dropdown notification-wrapper">
+          <li v-if="!minimal" class="nav-item dropdown notification-wrapper">
             <button
               class="btn btn-outline-secondary action-button notification-button"
               type="button"
@@ -238,7 +239,7 @@
             </button>
           </li>
 
-          <li class="nav-item auth-action">
+          <li v-if="!minimal" class="nav-item auth-action">
             <button
               v-if="isAuthenticated"
               type="button"
@@ -268,16 +269,18 @@
 </template>
 
 <script setup>
-  import { computed, inject, ref, unref, onMounted } from 'vue'
-  //import axios from 'axios';
+/* global defineProps */
+import { notificationsService } from '@/services/modules';
+import { computed, inject, ref, unref, onMounted } from 'vue'
+
   import moment from 'moment';
 
   import { useRouter } from 'vue-router'
   import { useI18n } from 'vue-i18n'
   import { useAuthStore } from '@/stores/authStore'
   import logo from '@/assets/pokecircuit.png'
-  import api from '@/services/api';
 
+  const props = defineProps({ minimal: Boolean })
   const router = useRouter()
   const authStore = useAuthStore()
   const { locale } = useI18n()
@@ -293,17 +296,15 @@
 
   const logoSrc = logo;
 
-  const apiUrl = inject('apiUrl', '')
-
   const notifications = ref([]);
 
   onMounted(() => {
-    loadNotifications()
+    if (!props.minimal) loadNotifications()
   })
 
   async function loadNotifications() {
     try {
-      const { data } = await api.get(`${apiUrl}notification`)
+      const { data } = await notificationsService.list()
 
       notifications.value = data.map(notification => ({
         id: notification.textId,
@@ -598,6 +599,16 @@
   .app-navbar--dark .nav-link.router-link-active::after {
     background: var(--layout-accent-bright);
   }
+
+  .minimal-controls { margin-inline-start: auto; }
+  .minimal-controls .navbar-actions {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  .minimal-controls .language-menu { position: absolute; }
 
   .navbar-actions {
     flex-direction: row;

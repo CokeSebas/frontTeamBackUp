@@ -287,8 +287,8 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { teamsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 import logo from '@/assets/pokecircuit.png';
@@ -300,10 +300,7 @@ export default {
   components: { EquippedItemIcon },
 
   inject: {
-    apiUrl: {
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       default: ''
     },
     mode: {
@@ -372,15 +369,6 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path) {
-      const baseUrl = String(unref(this.apiUrl) || '')
-        .replace(/\/+$/, '');
-      const endpoint = String(path || '').replace(/^\/+/, '');
-
-      return baseUrl
-        ? `${baseUrl}/${endpoint}`
-        : `/${endpoint}`;
-    },
 
     normalizeTeam(team, index) {
       const teamName = String(team?.team_name || '').trim();
@@ -410,24 +398,19 @@ export default {
       this.teamsError = '';
 
       try {
-        const response = await api.get(
-          this.buildApiUrl('teams/teams-home'),
-          {
-            signal: currentController.signal
-          }
-        );
+        const response = await teamsService.home({
+          signal: currentController.signal
+        });
 
         const responseTeams =
-          response?.data?.data ?? response?.data;
+          response?.data;
 
         this.teams = Array.isArray(responseTeams)
           ? responseTeams.map(this.normalizeTeam)
           : [];
       } catch (error) {
         if (
-          error?.name === 'CanceledError' ||
-          error?.name === 'AbortError' ||
-          api.isCancel?.(error)
+          isCanceledRequest(error)
         ) {
           return;
         }
@@ -435,7 +418,7 @@ export default {
         console.error('Error al cargar los equipos:', error);
         this.teams = [];
         this.teamsError =
-          error?.response?.data?.message ||
+          getApiErrorMessage(error) ||
           'No fue posible cargar los equipos. Intenta nuevamente.';
       } finally {
         if (this.requestController === currentController) {

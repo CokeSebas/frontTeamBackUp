@@ -224,8 +224,10 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { formatsService, teamsService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
+
 import { useServerPage } from '@/services/useServerPage';
 import Paginator from '@/components/AppPaginator.vue';
 import EquippedItemIcon from '@/components/EquippedItemIcon.vue';
@@ -246,11 +248,7 @@ export default {
   },
 
   inject: {
-    apiUrl: {
-      from: 'apiUrl',
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       from: 'gifLoading',
       default: ''
     },
@@ -317,16 +315,10 @@ export default {
   mounted() {
     this.loadData();
     this.trackPageVisit();
-    void this.trackAppEventSafely({ userAgent: navigator.userAgent, date: new Date().toISOString(), type: 'list_teams_public', description: 'listado de equipos publicos' });
+    void trackAppEvent({ userAgent: navigator.userAgent, date: new Date().toISOString(), type: 'list_teams_public', description: 'listado de equipos publicos' });
   },
 
   methods: {
-    buildApiUrl(path = '') {
-      const baseUrl = String(this.apiUrl || '').replace(/\/+$/, '');
-      const cleanPath = String(path).replace(/^\/+/, '');
-
-      return `${baseUrl}/${cleanPath}`;
-    },
 
     normalizeText(value) {
       return String(value ?? '')
@@ -336,34 +328,14 @@ export default {
         .replace(/[\u0300-\u036f]/g, '');
     },
 
-    extractArray(payload, preferredKey = '') {
-      if (Array.isArray(payload)) {
-        return payload;
-      }
-
-      if (
-        preferredKey
-        && payload
-        && Array.isArray(payload[preferredKey])
-      ) {
-        return payload[preferredKey];
-      }
-
-      if (payload?.data && Array.isArray(payload.data)) {
-        return payload.data;
-      }
-
-      return [];
-    },
-
     async loadData() {
       await Promise.all([this.loadTeams(), this.loadSubFormats()]);
     },
 
     async loadSubFormats() {
       try {
-        const response = await api.get(this.buildApiUrl('subformats'));
-        this.subFormats = this.extractArray(response.data, 'data')
+        const response = await formatsService.subformats();
+        this.subFormats = listData(response)
           .filter((format) => format?.id != null && format?.subFormatName);
       } catch (error) {
         console.error('Error al cargar los subformatos:', error);
@@ -380,11 +352,11 @@ export default {
         this.lastSearchRequested = this.searchName.length >= 4 ? this.searchName : '';
         if (this.lastSearchRequested) params.search = this.lastSearchRequested;
         if (this.searchSubFormat !== '') params.subFormatId = this.searchSubFormat;
-        const response = await api.get(this.buildApiUrl('teams/'), { params });
+        const response = await teamsService.list({ params });
         if (requestId !== this.requestId) return;
-        this.currentItems = this.extractArray(response.data, 'data');
-        this.total = response.data.pagination.total;
-        this.totalPages = response.data.pagination.totalPages;
+        this.currentItems = listData(response);
+        this.total = response.pagination.total;
+        this.totalPages = response.pagination.totalPages;
         if (this.totalPages > 0 && this.page > this.totalPages) {
           this.page = this.totalPages;
           return this.loadTeams();
@@ -393,7 +365,7 @@ export default {
         if (requestId !== this.requestId) return;
         console.error('Error al cargar los equipos:', error);
         this.currentItems = [];
-        this.loadError = this.getErrorMessage(error, 'Ocurri? un error al obtener el listado.');
+        this.loadError = getApiErrorMessage(error, 'Ocurri? un error al obtener el listado.');
       } finally {
         if (requestId === this.requestId) this.isLoading = false;
       }
@@ -410,21 +382,6 @@ export default {
       } catch (error) {
         console.warn('No fue posible registrar la visita:', error);
       }
-    },
-
-    async trackAppEventSafely(eventData) {
-      try {
-        await trackAppEvent(this.apiUrl, eventData);
-      } catch (error) {
-        console.warn('No se pudo registrar el evento de la aplicación:', error);
-      }
-    },
-
-    getErrorMessage(error, fallbackMessage) {
-      return error?.response?.data?.message
-        || error?.response?.data?.error
-        || error?.message
-        || fallbackMessage;
     },
 
     getTeamPokemonSlots,

@@ -1,11 +1,11 @@
 <template>
-  <main
+  <component :is="importOnly ? 'section' : 'main'"
     class="teamsheet-page"
-    :class="{ 'theme-dark': mode === 'dark' }"
+    :class="{ importer: importOnly, 'theme-dark': mode === 'dark' }"
   >
     <!-- TÍTULO -->
 
-    <header class="teamsheet-page-header">
+    <header v-if="!importOnly" class="teamsheet-page-header">
       <h1>{{ $t('teamsheetGenerator') }}</h1>
       <p>{{ $t('teamSheetSection.subtittle') }}</p>
     </header>
@@ -54,28 +54,37 @@
         <div class="col-md-6 d-flex align-items-stretch">
           <div :class="['form-card w-100', { 'dark-card': mode === 'dark' }]">
 
-            <div class="paste-header text-center">
+            <div v-if="!importOnly" class="paste-header text-center">
               <h4>{{ $t('teamSheetSection.pasteTeamSheet') }}</h4>
             </div>
 
 
+            <div v-if="importOnly" class="field-label-container creation-help">
+              <span>{{ $t('teamsSeccion.entryHelp') }}</span>
+              <FieldTip
+                id="team-input-help"
+                :key="inputMode"
+                :label="$t('teamsSeccion.entryHelp')"
+                :text="$t('teamsSeccion.tips.' + inputMode)"
+              />
+            </div>
             <!-- SWITCH -->
             <div class="mode-switch" role="tablist" aria-label="Método de ingreso">
               <button
                 type="button"
                 role="tab"
                 :class="{ active: inputMode === 'paste' }"
-                :aria-pressed="inputMode === 'paste'"
+                :aria-selected="inputMode === 'paste'"
                 @click="inputMode = 'paste'"
               >
-                Paste
+                {{ importOnly ? $t('teamSheetSection.importTab') : 'Paste' }}
               </button>
 
               <button
                 type="button"
                 role="tab"
                 :class="{ active: inputMode === 'manual' }"
-                :aria-pressed="inputMode === 'manual'"
+                :aria-selected="inputMode === 'manual'"
                 @click="inputMode = 'manual'"
               >
                 Manual
@@ -85,15 +94,16 @@
                 type="button"
                 role="tab"
                 :class="{ active: inputMode === 'images' }"
-                :aria-pressed="inputMode === 'images'"
+                :aria-selected="inputMode === 'images'"
                 @click="inputMode = 'images'"
               >
-                Images
+                {{ $t('teamSheetSection.imagesTab') }}
               </button>
             </div>
             <!-- PASTE MODE -->
+            <slot v-if="importOnly && inputMode === 'paste'" />
             <textarea
-              v-if="inputMode === 'paste'"
+              v-else-if="inputMode === 'paste'"
               v-model="teamPaste"
               class="custom-textarea"
               placeholder="Showdown team paste here"
@@ -102,6 +112,9 @@
             ></textarea>
 
             <!-- MANUAL MODE -->
+            <p v-if="importOnly && inputMode === 'manual'" class="small">
+              {{ $t('teamSheetSection.manualStats') }}
+            </p>
             <div 
               v-if="inputMode === 'manual'"
               class="pokemon-inputs"
@@ -110,11 +123,16 @@
                 v-for="(pokemon, index) in pokemonList"
                 :key="index"
                 class="pokemon-row"
+                :class="{ 'needs-review': reviewSlots.has(index + 1) }"
               >
+                <span v-if="reviewSlots.has(index + 1)" class="review-position">
+                  #{{ index + 1 }}
+                </span>
                 <!-- El buscador tiene su propio contexto de posicionamiento. -->
                 <div class="pokemon-name-field autocomplete">
                   <input
                     v-model="pokemon.name"
+                    :aria-invalid="imageResult.missing.includes(index + 1)"
                     class="pokemon-input"
                     :placeholder="`Pokemon ${index + 1}`"
                     :aria-label="`Pokemon ${index + 1}`"
@@ -387,14 +405,45 @@
               </div>
             </div>
             
-            <!-- IMAGES MODE -->
+            <section v-if="(hasImages || importOnly) && inputMode === 'manual'" class="image-result">
+              <p v-if="hasImages" class="alert alert-warning" role="status">{{ $t('teamSheetSection.imageReview') }}</p>
+              <p v-if="imageResult.missing.length" role="alert">
+                {{ $t('teamSheetSection.missingSpecies') }}: {{ imageResult.missing.join(', ') }}
+              </p>
+              <p v-if="imageResult.review.length" role="alert">
+                {{ $t('teamSheetSection.checkSlots') }}: {{ imageResult.review.join(', ') }}
+              </p>
+              <template v-if="!imageResult.missing.length">
+                <div class="field-label-container creation-help">
+                  <label for="image-showdown">Pokémon Showdown</label>
+                  <FieldTip v-if="importOnly" id="team-showdown-help" label="Pokémon Showdown" :text="$t('teamsSeccion.tips.showdown')" />
+                </div>
+                <textarea id="image-showdown" v-model="imageText" rows="12" class="form-control" spellcheck="false"></textarea>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-outline-success" :disabled="!imageText.trim()" @click="copyImageText">
+                    {{ $t('teamSheetSection.copyTeam') }}
+                  </button>
+                  <button type="button" class="btn btn-success" :disabled="!imageText.trim()" @click="useImageText">
+                    {{ $t(importOnly ? 'teamSheetSection.importTab' : 'teamSheetSection.useTeam') }}
+                  </button>
+                </div>
+              </template>
+            </section>
+
+
             <div
               v-if="inputMode === 'images'"
               class="image-upload-container"
             >
 
               <!-- Datos varios -->
-              <div class="upload-card">
+              <div
+                class="upload-card"
+                :class="{ 'drop-active': dragTarget === 'info' }"
+                @dragover.prevent="onImageDrag($event, 'info')"
+                @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dragTarget = null)"
+                @drop.prevent.stop="selectImages($event.dataTransfer.files, 'info')"
+              >
 
                 <h5>1. {{ $t('teamSheetSection.datosImg1') }}</h5>
 
@@ -465,6 +514,7 @@
                   <button
                     type="button"
                     class="remove-image-button"
+                    :disabled="processingImages || checkingImages"
                     @click="removeSelectedImage('info')"
                   >
                     Remove
@@ -475,19 +525,27 @@
                   {{ $t('teamSheetSection.imgTeam1') }}
                 </p>
 
+                <p class="drop-hint">{{ $t('teamSheetSection.dropImages') }}</p>
                 <input
                   ref="infoImageInput"
+                  :disabled="processingImages || checkingImages"
                   type="file"
                   accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp"
                   class="form-control mt-3"
                   aria-label="Seleccionar imagen de datos varios"
-                  @change="onImageSelected($event, 'info')"
+                  @change="selectImages($event.target.files, 'info')"
                 >
 
               </div>
 
               <!-- Características -->
-              <div class="upload-card">
+              <div
+                class="upload-card"
+                :class="{ 'drop-active': dragTarget === 'stats' }"
+                @dragover.prevent="onImageDrag($event, 'stats')"
+                @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dragTarget = null)"
+                @drop.prevent.stop="selectImages($event.dataTransfer.files, 'stats')"
+              >
 
                 <h5>2. {{ $t('teamSheetSection.datosImg2') }}</h5>
 
@@ -558,6 +616,7 @@
                   <button
                     type="button"
                     class="remove-image-button"
+                    :disabled="processingImages || checkingImages"
                     @click="removeSelectedImage('stats')"
                   >
                     Remove
@@ -568,13 +627,15 @@
                   {{ $t('teamSheetSection.imgTeam2') }}
                 </p>
 
+                <p class="drop-hint">{{ $t('teamSheetSection.dropImages') }}</p>
                 <input
                   ref="statsImageInput"
+                  :disabled="processingImages || checkingImages"
                   type="file"
                   accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp"
                   class="form-control mt-3"
                   aria-label="Seleccionar imagen de características"
-                  @change="onImageSelected($event, 'stats')"
+                  @change="selectImages($event.target.files, 'stats')"
                 >
 
               </div>
@@ -584,7 +645,7 @@
                 class="btn btn-success upload-process-button"
                 :disabled="
                   !teamImages.info ||
-                  !teamImages.stats ||
+                  !teamImages.stats || checkingImages ||
                   processingImages
                 "
                 @click="uploadImages"
@@ -604,7 +665,7 @@
         </div>
 
         <!-- RIGHT -->
-        <div class="col-md-6 d-flex align-items-stretch">
+        <div v-if="!importOnly" class="col-md-6 d-flex align-items-stretch">
           <div :class="['form-card w-100', { 'dark-card': mode === 'dark' }]">
 
             <!-- FORM -->
@@ -619,27 +680,12 @@
                     {{ field.label || $t(field.labelKey) }}
                   </label>
 
-                  <span
+                  <FieldTip
                     v-if="field.tooltip"
-                    class="field-tooltip"
-                  >
-                    <button
-                      type="button"
-                      class="field-tooltip__button"
-                      :aria-label="`Información sobre ${field.label || $t(field.labelKey)}`"
-                      :aria-describedby="`tooltip-${field.key}`"
-                    >
-                      ?
-                    </button>
-
-                    <span
-                      :id="`tooltip-${field.key}`"
-                      class="field-tooltip__content"
-                      role="tooltip"
-                    >
-                      {{ field.tooltip }}
-                    </span>
-                  </span>
+                    :id="'tooltip-' + field.key"
+                    :label="'Información sobre ' + (field.label || $t(field.labelKey))"
+                    :text="field.tooltip"
+                  />
                 </div>
 
                 <input
@@ -797,14 +843,18 @@
       </div>
     </div>
 
-  </main>
+  </component>
 </template>
 
 
 <script>
-  //import axios from 'axios';
-  import api from '@/services/api';
-import { useAuthStore } from '@/stores/authStore';
+import { pokemonService, teamsService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
+
+  import { imageItemsEn, prepareImageTeam, localizedSpecies, imageShowdown } from '../utils/imageTeam.mjs';
+  import FieldTip from '@/components/FieldTip.vue';
+  import { useAuthStore } from '@/stores/authStore';
   import Swal from 'sweetalert2';
   import { useHead } from '@vueuse/head';
 
@@ -864,11 +914,7 @@ import { useAuthStore } from '@/stores/authStore';
 
   export default {
     inject: {
-      apiUrl: {
-        from: 'apiUrl',
-        default: ''
-      },
-      gifLoading: {
+            gifLoading: {
         from: 'gifLoading',
         default: ''
       },
@@ -878,7 +924,10 @@ import { useAuthStore } from '@/stores/authStore';
       }
     },
     name: 'ViewTeamSheet',
+    components: { FieldTip },
+    emits: ['import-team'],
     props: {
+      importOnly: Boolean,
       id: {
         type: String,
         default: ''
@@ -902,7 +951,7 @@ import { useAuthStore } from '@/stores/authStore';
           birth: '',
           supportId: '',
         },
-        
+
         teamPaste: '',
 
         selectedLanguage: 'EsLa',
@@ -987,6 +1036,9 @@ import { useAuthStore } from '@/stores/authStore';
         loadingPrintST: false,
 
         inputMode: 'paste',
+        imageLanguage: '',
+        hasImages: false,
+        imageText: '',
 
         teamImages: {
           info: null,
@@ -1008,6 +1060,8 @@ import { useAuthStore } from '@/stores/authStore';
           stats: 'example'
         },
 
+        dragTarget: null,
+        checkingImages: false,
         processingImages: false,
 
         stats:[
@@ -1051,6 +1105,15 @@ import { useAuthStore } from '@/stores/authStore';
       }
     },
     computed: {
+      autocompleteLanguage() {
+        return this.imageLanguage || this.selectedLanguage;
+      },
+      reviewSlots() {
+        return new Set([...this.imageResult.missing, ...this.imageResult.review]);
+      },
+      imageResult() {
+        return this.hasImages || this.importOnly ? imageShowdown(this.pokemonList) : { missing: [], review: [], text: '' };
+      },
       fields() {
         return [
           {
@@ -1102,9 +1165,9 @@ import { useAuthStore } from '@/stores/authStore';
       isPrinting() {
         return this.loadingPrint || this.loadingPrintST;
       },
-      
+
       allNatureList() {
-        const langFile = this.natureLanguages[this.selectedLanguage];
+        const langFile = this.natureLanguages[this.autocompleteLanguage];
         if(!langFile)
           return [];
         return Object.entries(langFile).map(([id,name]) => ({
@@ -1114,7 +1177,7 @@ import { useAuthStore } from '@/stores/authStore';
       },
 
       allItemList(){
-        const langFile = this.itemLanguages[this.selectedLanguage];
+        const langFile = this.imageLanguage === 'En' ? imageItemsEn : this.itemLanguages[this.autocompleteLanguage];
         if(!langFile)
           return [];
         return Object.entries(langFile).map(([id,name]) => ({
@@ -1124,7 +1187,7 @@ import { useAuthStore } from '@/stores/authStore';
       },
 
       allAbilityList(){
-        const langFile = this.abilityLanguages[this.selectedLanguage];
+        const langFile = this.abilityLanguages[this.autocompleteLanguage];
         if(!langFile)
           return [];
         return Object.entries(langFile).map(([id,name]) => ({
@@ -1135,7 +1198,7 @@ import { useAuthStore } from '@/stores/authStore';
 
       allMoveList(){
         const langFile =
-          this.moveLanguages[this.selectedLanguage];
+          this.moveLanguages[this.autocompleteLanguage];
 
         if(!langFile)
           return [];
@@ -1148,6 +1211,9 @@ import { useAuthStore } from '@/stores/authStore';
       },
     },
     watch: {
+      'imageResult.text'(text) {
+        this.imageText = text;
+      },
       form: {
         handler(newVal) {
           if (!this.saveInBrowser) {
@@ -1189,20 +1255,31 @@ import { useAuthStore } from '@/stores/authStore';
         this.isLoading = false;
       },
 
-      selectedLanguage() {
+      autocompleteLanguage() {
         this.clearAllSuggestions();
       }
     },
     methods: {
-      buildApiUrl(path = '') {
-        const baseUrl = String(this.apiUrl || '').replace(/\/+$/, '');
-        const normalizedPath = String(path || '').replace(/^\/+/, '');
-
-        return normalizedPath
-          ? `${baseUrl}/${normalizedPath}`
-          : baseUrl;
+      async copyImageText() {
+        try {
+          await navigator.clipboard.writeText(this.imageText.trim());
+          await Swal.fire({ icon: 'success', title: this.$t('teamSheetSection.copied'), timer: 1300, showConfirmButton: false });
+        } catch {
+          const field = this.$el.querySelector('#image-showdown');
+          field.focus();
+          field.select();
+        }
       },
-
+      useImageText() {
+        const text = this.imageText.trim();
+        if (!text || this.imageResult.missing.length) return;
+        if (this.importOnly) {
+          this.inputMode = 'paste';
+          this.$emit('import-team', text);
+        } else {
+          this.$router.push({ name: 'ViewCreateTeam', state: { imageShowdown: text } });
+        }
+      },
 
       persistForm(formData) {
         try {
@@ -1228,14 +1305,6 @@ import { useAuthStore } from '@/stores/authStore';
           await createEvent(eventData);
         } catch (error) {
           console.warn('No se pudo registrar el evento analítico:', error);
-        }
-      },
-
-      async trackAppEventSafely(eventData) {
-        try {
-          await trackAppEvent(this.apiUrl, eventData);
-        } catch (error) {
-          console.warn('No se pudo registrar el evento de la aplicación:', error);
         }
       },
 
@@ -1300,32 +1369,23 @@ import { useAuthStore } from '@/stores/authStore';
               throw new Error('AUTH_REQUIRED');
             }
 
-            response = await api.get(
-              this.buildApiUrl(`teams/teamsheet-user/${cleanId}`),
-              {
-                headers: {
-                  ...(session.token ? { Authorization: 'Bearer ' + session.token } : {})
-                }
-              }
-            );
+            response = await teamsService.getSheet(cleanId);
           } else {
-            response = await api.get(
-              this.buildApiUrl(`teams/${cleanId}`)
-            );
+            response = await teamsService.getById(cleanId);
           }
 
           if (
-            response?.data?.status !== 'success' ||
-            !response?.data?.data
+            response?.status !== 'success' ||
+            !response?.data
           ) {
             throw new Error('INVALID_TEAM_RESPONSE');
           }
 
-          this.team = response.data.data;
+          this.team = response.data;
 
           if (this.type === 'private') {
             this.user =
-              response.data.dataUser || {};
+              response.dataUser || {};
 
             this.form.playerName =
               this.user.name || '';
@@ -1334,7 +1394,7 @@ import { useAuthStore } from '@/stores/authStore';
           }
 
           this.teamJson = this.formatTeamPaste(
-            response.data.teamJson
+            response.teamJson
           );
           this.teamPaste = this.teamJson;
 
@@ -1383,7 +1443,7 @@ import { useAuthStore } from '@/stores/authStore';
             this.error = 'No se recibió un identificador de equipo válido.';
           } else {
             this.error =
-              error?.response?.data?.message ||
+              getApiErrorMessage(error) ||
               this.$t(
                 'responseApisSeccion.loadingDataError'
               );
@@ -1426,6 +1486,10 @@ import { useAuthStore } from '@/stores/authStore';
           return;
         }
 
+        if (this.inputMode === 'manual' && this.imageResult.missing.length) {
+          await Swal.fire({ icon: 'warning', text: this.$t('teamSheetSection.missingSpecies') + ': ' + this.imageResult.missing.join(', ') });
+          return;
+        }
         this.loadingPrint = true;
 
         try {
@@ -1470,7 +1534,7 @@ import { useAuthStore } from '@/stores/authStore';
             return;
           }
 
-          this.teamPaste = paste;
+          if (!this.hasImages || this.inputMode === 'paste') this.teamPaste = paste;
 
           void this.trackEventSafely({
             userAgent: navigator.userAgent,
@@ -1483,7 +1547,7 @@ import { useAuthStore } from '@/stores/authStore';
             teamName: this.form.teamName || null
           });
 
-          void this.trackAppEventSafely({
+          void trackAppEvent({
             userAgent: navigator.userAgent,
             date: new Date().toISOString(),
             type: 'print_team_sheet',
@@ -1561,7 +1625,7 @@ import { useAuthStore } from '@/stores/authStore';
             teamName: this.form.teamName || null
           });
 
-          void this.trackAppEventSafely({
+          void trackAppEvent({
             userAgent: navigator.userAgent,
             date: new Date().toISOString(),
             type: 'print_team_sheet',
@@ -1636,17 +1700,9 @@ import { useAuthStore } from '@/stores/authStore';
       },
       async loadPokemons() {
         try {
-          const response = await api.get(
-            this.buildApiUrl('pokemon-seeder')
-          );
+          const response = await pokemonService.catalog();
 
-          this.listPokemons = Array.isArray(
-            response?.data
-          )
-            ? response.data
-            : Array.isArray(response?.data?.data)
-              ? response.data.data
-              : [];
+          this.listPokemons = listData(response);
         } catch (error) {
           console.error(
             'Error al cargar Pokémon:',
@@ -1669,6 +1725,9 @@ import { useAuthStore } from '@/stores/authStore';
         }
 
         this.suggestions[index] = this.listPokemons
+          .map(p => this.imageLanguage
+            ? { ...p, name: localizedSpecies(p.name, this.imageLanguage) }
+            : p)
           .filter(p =>
             String(p?.name || '')
               .toLocaleLowerCase()
@@ -1755,7 +1814,6 @@ import { useAuthStore } from '@/stores/authStore';
           this.closeSuggestions();
         }
       },
-
 
       // Automplete Nature
       onNatureInput(index){
@@ -2036,6 +2094,7 @@ import { useAuthStore } from '@/stores/authStore';
             }
           }
 
+          pokemon.level = Number(lines.find(line => /^Level:/i.test(line))?.split(':')[1] || 50);
           pokemon.open = true;
           return pokemon;
         });
@@ -2043,6 +2102,7 @@ import { useAuthStore } from '@/stores/authStore';
 
       mapApiPokemonToManual(apiPokemon) {
         const pokemon = this.createEmptyPokemon();
+        pokemon.level = Number(apiPokemon?.level ?? 50);
         const sourceStats = apiPokemon?.stats || apiPokemon?.evs || {};
 
         pokemon.name = this.cleanOcrField(
@@ -2084,7 +2144,7 @@ import { useAuthStore } from '@/stores/authStore';
               ...this.createEmptyPokemon().ivs,
               ...(pokemon?.ivs || {})
             },
-            open: true
+            open: false
           };
         });
 
@@ -2120,26 +2180,21 @@ import { useAuthStore } from '@/stores/authStore';
           manualTeam = this.parseShowdownTeam(showdown);
         }
 
-        console.log('Manual team after processing API response:', manualTeam);
-
         if (!manualTeam.length) {
           throw new Error(
             'El servicio no devolvió información válida del equipo.'
           );
         }
 
-        this.fillManualTeam(manualTeam);
-
-        const showdown =
-          payload?.showdown ||
-          payload?.data?.showdown ||
-          '';
-
-        if (showdown) {
-          this.teamPaste = this.normalizeOcrText(showdown);
-        } else {
-          this.teamPaste = this.convertToShowdown(this.pokemonList);
-        }
+        const { language, pokemon } = prepareImageTeam(manualTeam, this.selectedLanguage);
+        this.imageLanguage = language;
+        this.hasImages = true;
+        this.fillManualTeam(pokemon);
+        // Only set expansion on import; keep the user's choice during edits.
+        this.pokemonList.forEach((entry, index) => {
+          entry.open = this.reviewSlots.has(index + 1);
+        });
+        this.imageText = this.imageResult.text;
       },
 
       convertToShowdown(team) {
@@ -2192,74 +2247,69 @@ import { useAuthStore } from '@/stores/authStore';
           .join('\n\n');
       },
 
-      async onImageSelected(event, type) {
-        const file = event.target.files?.[0];
+      onImageDrag(event, type) {
+        const allowed = !this.processingImages && !this.checkingImages &&
+          Array.from(event.dataTransfer.types).includes('Files');
+        event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
+        this.dragTarget = allowed ? type : null;
+      },
 
-        if (!file) {
+      async selectImages(fileList, type) {
+        this.dragTarget = null;
+        const files = Array.from(fileList || []);
+        if (!files.length || this.processingImages || this.checkingImages) return;
+        if (files.length > 2) {
+          await Swal.fire({ icon: 'warning', text: this.$t('teamSheetSection.dropImages') });
           return;
         }
 
-        const allowedMimeTypes = [
-          'image/jpeg',
-          'image/png',
-          'image/webp'
-        ];
-        const hasAllowedExtension =
-          /\.(jpe?g|jfif|png|webp)$/i.test(file.name);
-        const isImage =
-          allowedMimeTypes.includes(file.type) ||
-          hasAllowedExtension;
-
-        if (!isImage) {
-          event.target.value = '';
-
-          await Swal.fire({
-            icon: 'warning',
-            title: 'Invalid file',
-            text: 'Select a JPG, JPEG, JFIF, PNG or WEBP image.'
-          });
-
-          return;
-        }
-
-        const maxFileSize = 10 * 1024 * 1024;
-
-        if (file.size > maxFileSize) {
-          event.target.value = '';
-
-          await Swal.fire({
-            icon: 'warning',
-            title: 'Image is too large',
-            text: 'The maximum allowed size is 10 MB.'
-          });
-
-          return;
-        }
-
-        this.revokeImagePreview(type);
-
-        const previewUrl = URL.createObjectURL(file);
-
+        const slots = [type, type === 'info' ? 'stats' : 'info'];
+        const pending = [];
+        this.checkingImages = true;
         try {
-          const dimensions = await this.getImageDimensions(previewUrl);
+          for (const file of files) {
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) &&
+                !/\.(jpe?g|jfif|png|webp)$/i.test(file.name)) {
+              await Swal.fire({ icon: 'warning', title: 'Invalid file', text: 'Select a JPG, JPEG, JFIF, PNG or WEBP image.' });
+              return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+              await Swal.fire({ icon: 'warning', title: 'Image is too large', text: 'The maximum allowed size is 10 MB.' });
+              return;
+            }
+            const url = URL.createObjectURL(file);
+            const preview = { file, url };
+            pending.push(preview);
+            preview.dimensions = await this.getImageDimensions(url);
+          }
 
-          this.teamImages[type] = file;
-          this.teamImagePreviews[type] = previewUrl;
-          this.teamImageDetails[type] = {
-            name: file.name,
-            size: file.size,
-            width: dimensions.width,
-            height: dimensions.height
-          };
-          this.imagePreviewMode[type] = 'selected';
-        } catch (error) {
-          URL.revokeObjectURL(previewUrl);
-          event.target.value = '';
-
-          await Swal.fire({
-            icon: 'warning',
-            title: 'Invalid image',
-            text: 'The selected image could not be displayed.'
+          // Reemplazar las capturas solo cuando ambas se puedan mostrar.
+          if (this.inputMode !== 'images' || !this.$refs.infoImageInput) return;
+          pending.forEach(({ file, url, dimensions }, index) => {
+            const slot = slots[index];
+            this.revokeImagePreview(slot);
+            this.teamImages[slot] = file;
+            this.teamImagePreviews[slot] = url;
+            this.teamImageDetails[slot] = { name: file.name, size: file.size, ...dimensions };
+            this.imagePreviewMode[slot] = 'selected';
+          });
+          pending.length = 0;
+        } catch {
+          await Swal.fire({ icon: 'warning', title: 'Invalid image', text: 'The selected image could not be displayed.' });
+        } finally {
+          pending.forEach(({ url }) => URL.revokeObjectURL(url));
+          this.checkingImages = false;
+          files.forEach((_, index) => {
+            const input = this.$refs[slots[index] + 'ImageInput'];
+            if (!input) return;
+            const selected = this.teamImages[slots[index]];
+            if (selected && typeof DataTransfer === 'function') {
+              const transfer = new DataTransfer();
+              transfer.items.add(selected);
+              input.files = transfer.files;
+            } else {
+              input.value = '';
+            }
           });
         }
       },
@@ -2333,8 +2383,8 @@ import { useAuthStore } from '@/stores/authStore';
       getImageValidationError(error) {
         const responseData = error?.response?.data || {};
         const code =
-          responseData?.code ||
           responseData?.errorCode ||
+          responseData?.code ||
           responseData?.error?.code ||
           'IMAGE_PROCESSING_ERROR';
 
@@ -2407,7 +2457,7 @@ import { useAuthStore } from '@/stores/authStore';
       async uploadImages() {
         if (
           !this.teamImages.info ||
-          !this.teamImages.stats ||
+          !this.teamImages.stats || this.checkingImages ||
           this.processingImages
         ) {
           return;
@@ -2428,67 +2478,17 @@ import { useAuthStore } from '@/stores/authStore';
             this.teamImages.stats.name
           );
 
-          // Ayuda a distinguir un fallo de selección de archivos de uno
-          // de procesamiento multipart en el servidor.
-          console.debug('[READ_IMAGES] Archivos preparados:',
-            Array.from(formData.entries()).map(([field, file]) => ({
-              field,
-              name: file.name,
-              size: file.size,
-              type: file.type
-            }))
-          );
+          const response = await teamsService.readImages(formData);
 
-          const response = await api.post(
-            this.buildApiUrl('teams/read-images'),
-            formData,
-            {
-              // No fijar manualmente multipart/form-data: el navegador
-              // debe generar el boundary del cuerpo multipart.
-              // undefined también evita heredar application/json de Axios.
-              headers: { 'Content-Type': undefined }
-            }
-          );
+          this.applyImageTeamResponse(response);
 
-          // Algunos controladores retornan { status: 'error' } con HTTP 200.
-          // Detectar ese error ANTES de intentar interpretarlo como Pokémon.
-          const result = response?.data || {};
-          const backendResult = result?.data?.status === 'error'
-            ? result.data
-            : result;
+          const warnings = this.getImageResponseWarnings(response);
 
-          if (backendResult?.status === 'error' ||
-              backendResult?.code === 'IMAGES_REQUIRED') {
-            const backendError = new Error(
-              backendResult.message || 'No se pudieron leer las imágenes.'
-            );
-            backendError.response = {
-              status: response?.status,
-              data: backendResult
-            };
-            throw backendError;
-          }
-
-          this.applyImageTeamResponse(response.data);
-
-          const warnings = this.getImageResponseWarnings(response.data);
-
-          if (warnings.length) {
-            await Swal.fire({
-              icon: 'warning',
-              title: this.$t('teamSheetSection.warning'),
-              text:
-                warnings.join('\n') +
-                '\n\n' +
-                this.$t('teamSheetSection.warningText')
-            });
-          } else {
-            await Swal.fire({
-              icon: 'success',
-              title: this.$t('teamSheetSection.success'),
-              text: this.$t('teamSheetSection.successText')
-            });
-          }
+          await Swal.fire({
+            icon: 'warning',
+            title: this.$t('teamSheetSection.warning'),
+            text: [...warnings, this.$t('teamSheetSection.imageReview')].join('\n\n')
+          });
         } catch (error) {
           console.error(error);
 
@@ -2512,8 +2512,12 @@ import { useAuthStore } from '@/stores/authStore';
     },
     mounted() {
       document.addEventListener('click', this.handleClickOutside);
-      this.loadFromLocalStorage();
+      if (!this.importOnly) this.loadFromLocalStorage();
       this.loadPokemons();
+      if (this.importOnly) {
+        this.isLoading = false;
+        return;
+      }
 
       if (this.id) {
         this.getTeamDetail();
@@ -2551,6 +2555,53 @@ import { useAuthStore } from '@/stores/authStore';
 </script>
 
 <style scoped>
+  .teamsheet-page.importer { min-height: auto; padding: 0; background: none; }
+  .importer .teamsheet-container { width: 100%; max-width: none; padding: 0; }
+  .importer .teamsheet-layout { display: block; }
+  .importer .teamsheet-layout .form-card {
+    --switch-text: var(--text-primary);
+    --switch-active-bg: #198754;
+    --switch-active-border: #198754;
+    --switch-active-text: white;
+    --switch-border: var(--accent-border);
+    --surface-bg: var(--surface-accent);
+    --surface-border: var(--accent-border);
+    --dropdown-hover: var(--accent-soft);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+  .importer .form-card .mode-switch {
+    margin-top: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--accent-soft);
+    gap: .25rem;
+  }
+  .importer .mode-switch button { padding: .65rem .1rem; font-size: clamp(.78rem, 2vw, .95rem); font-weight: 600; }
+  .importer .form-card :is(input, textarea, button):focus-visible {
+    outline: 2px solid var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 .2rem var(--accent-soft);
+  }
+  .importer .teamsheet-layout > .col-md-6 { width: 100%; max-width: none; }
+  .image-result { display: grid; gap: .75rem; margin-top: 1rem; }
+  .image-result .alert-warning {
+    background-color: #fff3cd;
+    border-color: #ffda78;
+    color: #664d03;
+  }
+  .theme-dark .image-result .alert-warning,
+  .dark-card .image-result .alert-warning {
+    background-color: #382c10;
+    border-color: #896a24;
+    color: #ffe7a3;
+  }
+  .image-result textarea { font-family: monospace; }
+  .pokemon-input[aria-invalid="true"] { border: 2px solid #c05621; }
   .teamsheet-page {
     --page-bg: #f4f7fb;
     --page-accent-bg: #eaf1fa;
@@ -2684,6 +2735,7 @@ import { useAuthStore } from '@/stores/authStore';
     outline-offset: 3px;
   }
 
+  .creation-help { justify-content: space-between; font-weight: 700; }
   .field-label-container {
     position: relative;
     display: flex;
@@ -2695,89 +2747,6 @@ import { useAuthStore } from '@/stores/authStore';
   .field-label-container label {
     margin-bottom: 0;
   }
-
-.field-tooltip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.field-tooltip__button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 19px;
-  height: 19px;
-  padding: 0;
-
-  border: 1px solid #6c757d;
-  border-radius: 50%;
-  background: transparent;
-  color: #6c757d;
-
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-
-  cursor: help;
-}
-
-.field-tooltip__button:hover,
-.field-tooltip__button:focus-visible {
-  border-color: #0d6efd;
-  color: #0d6efd;
-  outline: none;
-}
-
-.field-tooltip__content {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 9px);
-  z-index: 1000;
-
-  width: max-content;
-  max-width: 260px;
-  padding: 8px 11px;
-
-  border-radius: 6px;
-  background: #212529;
-  color: #ffffff;
-
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-
-  transform: translateY(4px);
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s ease,
-    visibility 0.15s ease;
-}
-
-.field-tooltip__content::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  right: 4px;
-
-  border-width: 5px;
-  border-style: solid;
-  border-color: #212529 transparent transparent transparent;
-}
-
-.field-tooltip:hover .field-tooltip__content,
-.field-tooltip:focus-within .field-tooltip__content {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
 
   @keyframes teamsheet-spin {
     to {
@@ -3041,6 +3010,25 @@ import { useAuthStore } from '@/stores/authStore';
   }
 
   /* El desplegable se posiciona respecto al input y no a toda la fila. */
+  .pokemon-row.needs-review {
+    border-color: #dc3545;
+    box-shadow: inset 0 0 0 1px #dc3545;
+  }
+
+  .review-position {
+    align-self: flex-start;
+    margin-top: .55rem;
+    padding: .2rem .45rem;
+    border-radius: .45rem;
+    background: #b42332;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .image-result p[role="alert"] { color: #b42332; }
+  .dark-card .image-result p[role="alert"],
+  .theme-dark .image-result p[role="alert"] { color: #ff9da5; }
+
   .pokemon-row > .pokemon-name-field {
     position: relative;
     flex: 1 1 0;
@@ -3207,6 +3195,21 @@ import { useAuthStore } from '@/stores/authStore';
     border-radius: 12px;
     background-color: var(--surface-bg);
     color: var(--card-text);
+  }
+
+  .upload-card.drop-active {
+    outline: 3px solid var(--accent, #198754);
+    outline-offset: 2px;
+    box-shadow: inset 0 0 0 100vmax rgba(25, 135, 84, .12);
+  }
+
+  .drop-hint {
+    padding: .75rem;
+    margin: .75rem 0 0;
+    text-align: center;
+    border: 2px dashed var(--accent, #198754);
+    border-radius: .65rem;
+    font-size: .9rem;
   }
 
   .upload-card h5 {
@@ -3496,26 +3499,5 @@ import { useAuthStore } from '@/stores/authStore';
       width: 100%;
     }
 
-    .field-tooltip {
-      position: static;
-    }
-
-    .field-tooltip__content {
-      left: 0;
-      right: auto;
-      bottom: calc(100% + 8px);
-      width: min(280px, 100%);
-      max-width: 100%;
-      transform: translateY(4px);
-    }
-
-    .field-tooltip:hover .field-tooltip__content,
-    .field-tooltip:focus-within .field-tooltip__content {
-      transform: translateY(0);
-    }
-
-    .field-tooltip__content::after {
-      display: none;
-    }
   }
 </style>

@@ -137,6 +137,8 @@
 </template>
 
 <script setup>
+import { tournamentsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -145,13 +147,11 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
 const mode = inject('mode', 'light');
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', null);
 
 const route = useRoute();
@@ -200,15 +200,6 @@ const formattedDate = computed(() => {
     return parsedDate.toLocaleString('es-CL');
   }
 });
-
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
 
 const normalizeNumber = (value) => {
   const parsedValue = Number(value);
@@ -276,10 +267,6 @@ const extractTournamentName = (data) =>
     ''
   ).trim();
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const fetchResults = async () => {
   if (tournamentId.value == null) {
     loading.value = false;
@@ -296,14 +283,9 @@ const fetchResults = async () => {
   requestController = controller;
 
   try {
-    const response = await api.get(
-      buildApiUrl(
-        `tournament-results/latest-round/results/${tournamentId.value}`
-      ),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await tournamentsService.results(tournamentId.value, {
+      signal: controller.signal
+    });
 
     const data = response?.data;
     const roundData = data?.round;
@@ -343,7 +325,7 @@ const fetchResults = async () => {
     results.value = [];
 
     loadError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.loadingDataError');
   } finally {
     if (requestController === controller) {

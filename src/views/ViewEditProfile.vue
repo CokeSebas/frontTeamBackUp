@@ -492,6 +492,11 @@
               {{ $t('buttons.goToListUsers') }}
             </button>
 
+            <template v-if="isAdmin">
+              <AdminSubFormat @created="createdFormats.unshift($event)" />
+              <AdminSheetSync :created-formats="createdFormats" />
+            </template>
+
             <button
               type="button"
               class="action-button button-secondary"
@@ -527,6 +532,10 @@
 </template>
 
 <script setup>
+import AdminSheetSync from '@/components/AdminSheetSync.vue';
+import AdminSubFormat from '@/components/AdminSubFormat.vue';
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -536,14 +545,12 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useAuthStore } from '@/stores/authStore';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { useI18n } from 'vue-i18n';
 
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', null);
 const mode = inject('mode', 'light');
 
@@ -551,6 +558,7 @@ const router = useRouter();
 const { t } = useI18n();
 
 const user = ref(null);
+const createdFormats = ref([]);
 const editedUser = ref(null);
 
 const loading = ref(true);
@@ -621,8 +629,6 @@ const isDark = computed(() => {
   return injectedMode === 'dark' || globalDarkMode.value;
 });
 
-const getToken = () => localStorage.getItem('token');
-
 const authStore = useAuthStore();
 const getAuthenticatedUserId = () => authStore.getSessionIdentity()?.userId ?? null;
 
@@ -650,54 +656,6 @@ const normalizeUser = (data) => {
     isAdmin: normalizeBoolean(data.isAdmin),
     isOrganizer: normalizeBoolean(data.isOrganizer)
   };
-};
-
-const extractUserFromResponse = (data) => {
-  if (Array.isArray(data)) {
-    const firstItem = data[0];
-
-    if (firstItem?.data && typeof firstItem.data === 'object') {
-      return firstItem.data;
-    }
-
-    return firstItem || null;
-  }
-
-  if (Array.isArray(data?.data)) {
-    return data.data[0] || null;
-  }
-
-  if (data?.data && typeof data.data === 'object') {
-    return data.data;
-  }
-
-  return data && typeof data === 'object' ? data : null;
-};
-
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
-const getAuthHeaders = () => {
-  const token = getToken();
-
-  return token
-    ? { Authorization: `Bearer ${token}` }
-    : {};
-};
-
-const updateSessionRoles = (profile) => {
-  sessionStorage.setItem(
-    'isAdmin',
-    String(profile?.isAdmin === true)
-  );
-  sessionStorage.setItem(
-    'isOrganizer',
-    String(profile?.isOrganizer === true)
-  );
 };
 
 const isAdmin = computed(() => user.value?.isAdmin === true);
@@ -773,10 +731,6 @@ const hasProfileValidationErrors = computed(() =>
   Object.values(profileValidation.value).some(Boolean)
 );
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const loadProfile = async () => {
   const currentUserId = userId.value;
 
@@ -797,16 +751,12 @@ const loadProfile = async () => {
   loadController = controller;
 
   try {
-    const response = await api.get(
-      buildApiUrl(`users/${currentUserId}`),
-      {
-        headers: getAuthHeaders(),
-        signal: controller.signal
-      }
-    );
+    const response = await usersService.getProfile(currentUserId, {
+      signal: controller.signal
+    });
 
     const normalizedUser = normalizeUser(
-      extractUserFromResponse(response?.data)
+      response.data
     );
 
     if (!normalizedUser) {
@@ -816,7 +766,7 @@ const loadProfile = async () => {
     user.value = normalizedUser;
     editedUser.value = { ...normalizedUser };
     avatarLoadError.value = false;
-    updateSessionRoles(normalizedUser);
+    authStore.updateProfile(normalizedUser);
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;
@@ -825,7 +775,7 @@ const loadProfile = async () => {
     console.error('Error al cargar el perfil:', error);
     user.value = null;
     loadError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.loadingDataError');
   } finally {
     if (loadController === controller) {
@@ -884,7 +834,6 @@ const createProfilePayload = () => ({
 });
 
 const responseHasError = (data) =>
-  data?.salida?.[0]?.status === 'error' ||
   data?.status === 'error' ||
   data?.success === false;
 
@@ -919,16 +868,12 @@ const saveChanges = async () => {
   const payload = createProfilePayload();
 
   try {
-    const response = await api.post(
-      buildApiUrl(`users/edit/${currentUserId}`),
-      payload,
+    const response = await usersService.edit(currentUserId, payload,
       {
-        headers: getAuthHeaders(),
         signal: controller.signal
-      }
-    );
+      });
 
-    if (responseHasError(response?.data)) {
+    if (responseHasError(response)) {
       throw new Error('PROFILE_UPDATE_FAILED');
     }
 
@@ -936,7 +881,7 @@ const saveChanges = async () => {
     editedUser.value = { ...user.value };
     isEditing.value = false;
     avatarLoadError.value = false;
-    updateSessionRoles(user.value);
+    authStore.updateProfile(user.value);
 
     await Swal.fire({
       icon: 'success',
@@ -954,7 +899,7 @@ const saveChanges = async () => {
     console.error('Error al actualizar el perfil:', error);
 
     profileFormError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.editProfileError');
 
     await Swal.fire({
@@ -1030,19 +975,15 @@ const changePassword = async () => {
   passwordController = controller;
 
   try {
-    const response = await api.post(
-      buildApiUrl(`users/edit/password/${currentUserId}`),
-      {
-        currentPassword: currentPassword.value,
-        newPassword: newPassword.value
-      },
-      {
-        headers: getAuthHeaders(),
-        signal: controller.signal
-      }
-    );
+    const response = await usersService.changePassword(currentUserId, {
+      currentPassword: currentPassword.value,
+      newPassword: newPassword.value
+    },
+    {
+      signal: controller.signal
+    });
 
-    if (responseHasError(response?.data)) {
+    if (responseHasError(response)) {
       throw new Error('PASSWORD_UPDATE_FAILED');
     }
 
@@ -1065,7 +1006,7 @@ const changePassword = async () => {
     console.error('Error al cambiar la contraseña:', error);
 
     passwordFormError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.errorPasswordChanged');
 
     await Swal.fire({
@@ -1506,6 +1447,7 @@ onBeforeUnmount(() => {
   margin-top: 1.25rem;
 }
 
+.admin-action :deep(.action-button),
 .action-button {
   display: inline-flex;
   min-height: 44px;
@@ -1526,22 +1468,26 @@ onBeforeUnmount(() => {
     box-shadow 140ms ease;
 }
 
+.admin-action :deep(.action-button:hover:not(:disabled)),
 .action-button:hover:not(:disabled) {
   filter: brightness(1.04);
   transform: translateY(-2px);
 }
 
+.admin-action :deep(:focus-visible),
 .action-button:focus-visible,
 .form-control:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
+.admin-action :deep(.action-button:disabled),
 .action-button:disabled {
   cursor: not-allowed;
   opacity: 0.62;
 }
 
+.admin-action :deep(.button-success),
 .button-primary,
 .button-success {
   color: var(--accent-text);

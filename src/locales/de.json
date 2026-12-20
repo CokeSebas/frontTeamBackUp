@@ -1,4 +1,12 @@
 {
+  "httpErrors": {
+    "network": "Keine Verbindung zum Server.",
+    "timeout": "Zeitüberschreitung der Anfrage.",
+    "tooLarge": "Die Datei ist zu groß.",
+    "rateLimit": "Zu viele Anfragen. Versuche es später erneut.",
+    "server": "Der Server konnte die Anfrage nicht abschließen.",
+    "configuration": "API-Konfigurationsfehler."
+  },
   "googleAuth": {
     "continue": "Mit Google fortfahren",
     "checking": "Deine Sitzung wird überprüft…",
@@ -102,7 +110,15 @@
     "selectSubFormat": "Wähle ein Regelwerk",
     "searchTeam": "Team nach Namen suchen",
     "codeRental": "Rental Code",
-    "teamTip": "Importiere einen Poképaste oder ein Showdown-Team und ergänze alle nötigen Informationen, um es zu teilen.",
+    "teamTip": "Importiere ein Team, erstelle es manuell oder nutze zwei Screenshots aus Pokémon Champions.",
+    "entryHelp": "So gibst du dein Team ein",
+    "tips": {
+      "paste": "Füge den Poképaste-Link oder den vollständigen Showdown-Text ein. Gespeichert wird der aktive Tab.",
+      "manual": "Öffne jedes Pokémon mit dem Pfeil. Gib die endgültigen Werte auf Level 50 ein, nicht die SPs. Prüfe rote Karten.",
+      "images": "Ziehe beide Bilder mit Attacken und Werten hierher oder wähle je eines aus. Prüfe rote Karten und ersetze Spitznamen durch die Art.",
+      "showdown": "Der Text ist auf Englisch. Bearbeite zuerst die Karten, da Änderungen den Text neu erzeugen. Mit Import überträgst du ihn in den ersten Tab oder kopierst ihn direkt.",
+      "visibility": "Aktiviere dies, um das ganze Team zu veröffentlichen. Auch bei privaten Teams kannst du später einen offenen Link ohne SPs, IVs oder Notizen teilen."
+    },
     "": ""
   },
   "pokemonsSeccion": {
@@ -130,6 +146,21 @@
     "subTittleSwal": "Jetzt kannst du ein Team erstellen.",
     "createTip": "Speichere ein Pokémon-Showdown-Set zusammen mit Teamkollegen, Berechnungen und Nutzungshinweisen.",
     "": ""
+  },
+  "regulation": {
+    "create": "Regelwerk erstellen",
+    "name": "Name des Regelwerks",
+    "short": "Abkürzung (optional)",
+    "success": "Regelwerk erstellt: {name} (ID: {id}).",
+    "duplicate": "Dieser Name ist bereits vergeben.",
+    "error": "Regelwerk konnte nicht erstellt werden."
+  },
+  "sheetSync": {
+    "title": "Teams synchronisieren",
+    "url": "Google Sheets-URL (CSV)",
+    "confirm": "Neue Teams werden veröffentlicht und Nutzer benachrichtigt. Fortfahren?",
+    "result": "Teams in der CSV: {total}. Neu: {added}.",
+    "error": "Synchronisierung fehlgeschlagen."
   },
   "profileSeccion": {
     "title": "Benutzerprofil",
@@ -272,6 +303,27 @@
     "fileUploaded": "Datei erfolgreich hochgeladen!"
   },
   "teamSheetSection": {
+    "importTab": "Import",
+    "dropImages": "Ziehe ein Bild oder beide Bilder zusammen hierher.",
+    "imagesTab": "Bilder",
+    "finishEntry": "Vervollständige das Team im aktiven Tab vor dem Speichern.",
+    "manualStats": "Gib die Statuswerte auf Level 50 ein.",
+    "imageReview": "Prüfe Art, Item, Fähigkeit, Wesen, Attacken und Werte. Ersetze Spitznamen durch die Art. Kartenänderungen erneuern den Text; das PDF nutzt die Karten.",
+    "missingSpecies": "Art ergänzen auf Position",
+    "checkSlots": "Übersetzungen und SPs prüfen. Unklare oder unpassende SPs fehlen auf Position",
+    "openTeam": "Offenes Team anzeigen",
+    "openTitle": "Offene Teamliste",
+    "views": "Aufrufe",
+    "sharedOn": "Geteilt am",
+    "shareError": "Team konnte nicht geteilt werden.",
+    "openNotice": "Dieser Link zeigt nur das Team ohne SPs und IVs.",
+    "copyLink": "Link kopieren",
+    "badTeamLink": "Ungültiger Teamlink.",
+    "compact": "Kompakt",
+    "extended": "Erweitert",
+    "copyTeam": "Showdown kopieren",
+    "useTeam": "Team erstellen",
+    "copied": "Team kopiert",
     "title": "Team Sheet",
     "playerName": "Spielername",
     "trainerName": "Trainername",

@@ -319,6 +319,9 @@
 </template>
 
 <script setup>
+import { formatsService, teamsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -328,8 +331,7 @@ import {
   unref,
   watch
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useAuthStore } from '@/stores/authStore';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -339,7 +341,6 @@ import { getTeamPokemonSlots } from '@/utils/teamPokemonSlots.mjs';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";	
 
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 const mode = inject('mode', 'light');
 
@@ -412,32 +413,7 @@ const paginatorKey = computed(() =>
   ].join('|')
 );
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const getSessionData = () => useAuthStore().getSessionIdentity();
-
-const normalizeArrayResponse = (data) => {
-  if (Array.isArray(data)) {
-    return data;
-  }
-
-  if (Array.isArray(data?.data)) {
-    return data.data;
-  }
-
-  if (Array.isArray(data?.salida?.[0]?.data)) {
-    return data.salida[0].data;
-  }
-
-  return [];
-};
 
 const getPokemonNameFromUrl = (url, index) => {
   try {
@@ -457,7 +433,7 @@ const getPokemonNameFromUrl = (url, index) => {
 };
 
 const normalizeTeams = (data) =>
-  normalizeArrayResponse(data)
+  listData(data)
     .filter(
       (team) =>
         team &&
@@ -505,7 +481,7 @@ const normalizeTeams = (data) =>
 const normalizeSubFormats = (data) => {
   const uniqueSubFormats = new Map();
 
-  normalizeArrayResponse(data)
+  listData(data)
     .filter(
       (subFormat) =>
         subFormat &&
@@ -539,10 +515,6 @@ const normalizeSubFormats = (data) => {
     );
 };
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const registerListEvent = async () => {
   try {
     let userName = '';
@@ -565,14 +537,6 @@ const registerListEvent = async () => {
       'No se pudo registrar el evento del listado:',
       error
     );
-  }
-};
-
-const trackAppEventSafely = async (eventData) => {
-  try {
-    await trackAppEvent(apiUrl, eventData);
-  } catch (error) {
-    console.warn('No se pudo registrar el evento de la aplicación:', error);
   }
 };
 
@@ -600,17 +564,14 @@ const loadTeams = async () => {
   sessionError.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl(`teams/teams-user/${session.userId}`),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await teamsService.getByUser(session.userId, {
+      signal: controller.signal
+    });
 
-    teams.value = normalizeTeams(response?.data);
+    teams.value = normalizeTeams(response);
     void registerListEvent();
 
-    void trackAppEventSafely({
+    void trackAppEvent({
       userAgent: navigator.userAgent,
       date: new Date().toISOString(),
       type: 'list_teams_user',
@@ -618,7 +579,6 @@ const loadTeams = async () => {
         `userName: ${localStorage.getItem('userName') || ''} listado de equipos`
     });
 
-    
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;
@@ -628,7 +588,7 @@ const loadTeams = async () => {
 
     teams.value = [];
     loadError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.loadingDataError') ||
       'No se pudieron cargar los equipos.';
   } finally {
@@ -649,14 +609,11 @@ const loadSubFormats = async () => {
   subFormatsError.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl('subformats'),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await formatsService.subformats({
+      signal: controller.signal
+    });
 
-    subFormats.value = normalizeSubFormats(response?.data);
+    subFormats.value = normalizeSubFormats(response);
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;

@@ -1,4 +1,12 @@
 {
+  "httpErrors": {
+    "network": "Não foi possível conectar ao servidor.",
+    "timeout": "A solicitação expirou.",
+    "tooLarge": "O arquivo é muito grande.",
+    "rateLimit": "Muitas solicitações. Tente novamente mais tarde.",
+    "server": "O servidor não conseguiu concluir a solicitação.",
+    "configuration": "Erro de configuração da API."
+  },
   "googleAuth": {
     "continue": "Continuar com o Google",
     "checking": "Confirmando sua sessão…",
@@ -102,7 +110,15 @@
     "selectSubFormat": "Selecione um regulamento",
     "searchTeam": "Buscar equipe pelo nome",
     "codeRental": "Código de aluguel",
-    "teamTip": "Importe uma Poképaste ou uma equipe do Showdown e adicione todas as informações necessárias para compartilhá-la.",
+    "teamTip": "Importe uma equipe, monte à mão ou use duas capturas de Pokémon Champions.",
+    "entryHelp": "Como inserir sua equipe",
+    "tips": {
+      "paste": "Cole o link do Poképaste ou o texto completo do Showdown. Ao salvar, vale a aba ativa.",
+      "manual": "Abra cada Pokémon com a seta. Informe os atributos finais no nível 50, não os SPs. Revise as fichas vermelhas.",
+      "images": "Arraste as capturas de movimentos e atributos juntas ou escolha uma por ficha. Revise as fichas vermelhas e substitua apelidos pelas espécies.",
+      "showdown": "O texto sai em inglês. Edite as fichas primeiro, pois alterações geram o texto novamente. Use Importar para enviá-lo à primeira aba ou copie diretamente.",
+      "visibility": "Ative para publicar a equipe completa. Mesmo mantendo-a privada, depois você pode compartilhar um link de equipe aberta sem SPs, IVs ou notas."
+    },
     "": ""
   },
   "pokemonsSeccion": {
@@ -130,6 +146,21 @@
     "subTittleSwal": "Agora você pode criar uma equipe.",
     "createTip": "Salve um conjunto de Pokémon Showdown juntamente com companheiros, cálculos e notas de uso..",
     "": ""
+  },
+  "regulation": {
+    "create": "Criar regulamentação",
+    "name": "Nome da regulamentação",
+    "short": "Abreviação (opcional)",
+    "success": "Regulamentação criada: {name} (ID: {id}).",
+    "duplicate": "Já existe uma regulamentação com esse nome.",
+    "error": "Não foi possível criar a regulamentação."
+  },
+  "sheetSync": {
+    "title": "Sincronizar equipes",
+    "url": "URL do Google Sheets (CSV)",
+    "confirm": "As novas equipes serão publicadas e os usuários notificados. Continuar?",
+    "result": "Equipes no CSV: {total}. Novas: {added}.",
+    "error": "Não foi possível concluir a sincronização."
   },
   "profileSeccion": {
     "title": "Perfil do Usuário",
@@ -272,6 +303,27 @@
     "fileUploaded": "Arquivo carregado com sucesso!"
   },
   "teamSheetSection": {
+    "importTab": "Importar",
+    "dropImages": "Arraste uma imagem aqui ou solte as duas juntas.",
+    "imagesTab": "Imagens",
+    "finishEntry": "Complete a equipe na aba ativa antes de salvar.",
+    "manualStats": "Informe os atributos finais no nível 50.",
+    "imageReview": "Confira espécie, item, habilidade, natureza, golpes e atributos. Substitua apelidos pela espécie. Editar as fichas regenera o texto; o PDF usa as fichas.",
+    "missingSpecies": "Informe a espécie nas posições",
+    "checkSlots": "Confira traduções e SPs nestas posições. SPs incertos ou incompatíveis são omitidos",
+    "openTeam": "Ver equipe aberta",
+    "openTitle": "Equipe aberta",
+    "views": "Visitas",
+    "sharedOn": "Compartilhado em",
+    "shareError": "Não foi possível compartilhar a equipe.",
+    "openNotice": "Este link mostra apenas a equipe, sem SPs ou IVs.",
+    "copyLink": "Copiar link",
+    "badTeamLink": "Link de equipe inválido.",
+    "compact": "Compacto",
+    "extended": "Ampliado",
+    "copyTeam": "Copiar Showdown",
+    "useTeam": "Usar em Criar equipe",
+    "copied": "Equipe copiada",
     "title": "Lista de Equipe",
     "playerName": "Nome do Jogador",
     "trainerName": "Nome do Treinador",

@@ -362,8 +362,8 @@ Timid Nature
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { pokemonService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
 import { unref } from 'vue';
@@ -376,10 +376,7 @@ export default {
   name: 'MyPokemonDetail',
 
   inject: {
-    apiUrl: {
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       default: null
     },
     mode: {
@@ -470,31 +467,6 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path) {
-      const baseUrl = String(unref(this.apiUrl) || '')
-        .trim()
-        .replace(/\/+$/, '');
-
-      const cleanPath = String(path || '')
-        .trim()
-        .replace(/^\/+/, '');
-
-      return baseUrl
-        ? `${baseUrl}/${cleanPath}`
-        : `/${cleanPath}`;
-    },
-
-    getAuthToken() {
-      return localStorage.getItem('token') || '';
-    },
-
-    getAuthHeaders() {
-      const token = this.getAuthToken();
-
-      return token
-        ? { Authorization: `Bearer ${token}` }
-        : {};
-    },
 
     normalizePokemon(data) {
       if (!data || typeof data !== 'object') {
@@ -516,19 +488,13 @@ export default {
     },
 
     getErrorMessage(error) {
-      if (error?.response?.status === 401) {
+      if (error?.authFailure === 'session') {
         return 'Tu sesión expiró. Inicia sesión nuevamente.';
       }
 
-      return error?.response?.data?.message ||
-        error?.response?.data?.error ||
+      return getApiErrorMessage(error) ||
         this.$t('responseApisSeccion.loadingDataError') ||
         'No se pudo cargar el Pokémon.';
-    },
-
-    isCanceledRequest(error) {
-      return error?.name === 'CanceledError' ||
-        error?.code === 'ERR_CANCELED';
     },
 
     async getPokeDetail(trackEvent = true) {
@@ -560,31 +526,16 @@ export default {
       this.imageError = false;
 
       try {
-        const response = await api.get(
-          this.buildApiUrl(
-            `pokemon/poke-user/${encodeURIComponent(pokemonId)}`
-          ),
-          {
-            headers: this.getAuthHeaders(),
-            signal: controller.signal
-          }
-        );
+        const response = await pokemonService.getPrivate(pokemonId, {
+          signal: controller.signal
+        });
 
         if (this.requestController !== controller) {
           return;
         }
 
-        const responseData = response?.data;
-        const rawPokemon =
-          responseData?.status === 'success'
-            ? responseData?.data?.[0] ||
-              responseData?.data ||
-              null
-            : Array.isArray(responseData)
-              ? responseData[0]
-              : responseData?.data?.[0] ||
-                responseData?.data ||
-                null;
+        const payload = response.data;
+        const rawPokemon = Array.isArray(payload) ? payload[0] : payload;
 
         const normalizedPokemon =
           this.normalizePokemon(rawPokemon);
@@ -603,7 +554,7 @@ export default {
           void this.registerViewEvent();
         }
 
-        void this.trackAppEventSafely({
+        void trackAppEvent({
           userAgent: navigator.userAgent,
           date: new Date().toISOString(),
           type: 'pokemon_detail_user',
@@ -616,7 +567,7 @@ export default {
         });
 
       } catch (error) {
-        if (this.isCanceledRequest(error)) {
+        if (isCanceledRequest(error)) {
           return;
         }
 
@@ -723,14 +674,6 @@ export default {
       }
     },
 
-    async trackAppEventSafely(eventData) {
-      try {
-        await trackAppEvent(this.apiUrl, eventData);
-      } catch (error) {
-        console.warn('No se pudo registrar el evento de la aplicación:', error);
-      }
-    },
-
     copyTextFallback(text) {
       const textarea =
         document.createElement('textarea');
@@ -795,7 +738,6 @@ export default {
         return;
       }
 
-
       if (!useAuthStore().getSessionIdentity()) {
         await Swal.fire(
           this.$t('responseApisSeccion.error'),
@@ -819,17 +761,9 @@ export default {
       };
 
       try {
-        const response = await api.post(
-          this.buildApiUrl(
-            `pokemon/edit/${encodeURIComponent(this.id)}`
-          ),
-          payload,
-          {
-            headers: this.getAuthHeaders(),
-          }
-        );
+        const response = await pokemonService.edit(this.id, payload);
 
-        if (response?.data?.status !== 'success') {
+        if (response?.status !== 'success') {
           throw new Error('UPDATE_FAILED');
         }
 
@@ -850,7 +784,7 @@ export default {
 
         await Swal.fire(
           this.$t('responseApisSeccion.error'),
-          error?.response?.data?.message ||
+          getApiErrorMessage(error) ||
             this.$t(
               'responseApisSeccion.errorUpdatePokemon'
             ),

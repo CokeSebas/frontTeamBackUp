@@ -4,11 +4,11 @@
     :class="{ 'theme-dark': mode === 'dark' }"
     :data-page-theme="pageTheme"
   >
-    <AppNavbar />
-    <MyAppBreadcrumbs />
+    <AppNavbar :minimal="Boolean($route.meta.standalone)" />
+    <MyAppBreadcrumbs v-if="!$route.meta.standalone" />
     <router-view />
     <Footer />
-    <ScrollToTopButton />
+    <ScrollToTopButton v-if="!$route.meta.standalone" />
   </div>
 </template>
 
@@ -22,7 +22,6 @@ import Footer from './components/AppFooter.vue';
 import ScrollToTopButton from './components/ScrollToTopButton.vue';
 
 import {
-  API_URL,
   GIF_LOAD,
   SUN_ICON,
   MOON_ICON,
@@ -48,7 +47,6 @@ export default {
     ScrollToTopButton
   },
   provide: {
-    apiUrl: API_URL,
     gifLoading: GIF_LOAD,
     sunIcon: SUN_ICON,
     moonIcon: MOON_ICON,

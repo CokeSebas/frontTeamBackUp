@@ -43,6 +43,7 @@ import i18n from '@/i18n';
 
 import { analytics } from "../firebase.ts";
 import { logEvent } from "firebase/analytics";
+import { analyticsPage } from "../services/analyticsPage.mjs";
 
 // Define las rutas
 const routes = [
@@ -118,6 +119,19 @@ const routes = [
     },
   },
   {
+    path: '/vgc/open-team/:code([A-Za-z0-9_-]{16})',
+    alias: ['/:code([A-Za-z0-9_-]{16})', '/t/:code'],
+    name: 'SharedTeam',
+    component: () => import('@/views/OpenTeam.vue'),
+    meta: { standalone: true, themeColor: 'green', title: 'Open Team List - PokeCircuit' }
+  },
+  {
+    path: '/vgc/open-team',
+    name: 'OpenTeam',
+    component: () => import('@/views/OpenTeam.vue'),
+    meta: { standalone: true, themeColor: 'green', title: 'Open Team List · PokeCircuit' }
+  },
+  {
     path: '/vgc/team/:id',
     name: 'TeamDetail',
     component: TeamDetail,
@@ -175,15 +189,8 @@ const routes = [
     path: '/perfil',
     name: 'ViewEditProfile',
     component: ViewEditProfile,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('profile'),
       breadcrumb: {
         text: 'Home',
@@ -197,15 +204,8 @@ const routes = [
     name: 'ViewMyPokemons',
     component: ViewMyPokemons,
     props: true,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('myPokemons'),
       breadcrumb: {
         text: i18n.global.t('profile'),
@@ -219,15 +219,8 @@ const routes = [
     name: 'ViewEditPokemonDetail',
     component: ViewEditPokemonDetail,
     props: true,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('myPokemons'),
       breadcrumb: {
         text: i18n.global.t('myPokemons'),
@@ -241,15 +234,8 @@ const routes = [
     name: 'ViewMyTeams',
     component: ViewMyTeams,
     props: true,
-    beforeEnter: (to, from, next) => { // activar login
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('myTeams'),
       breadcrumb: {
         text: i18n.global.t('profile'),
@@ -263,15 +249,8 @@ const routes = [
     name: 'ViewEditTeamDetail',
     component: ViewEditTeamDetail,
     props: true,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('myTeams'),
       breadcrumb: {
         text: i18n.global.t('myTeams'),
@@ -285,15 +264,8 @@ const routes = [
     name: 'ViewTeamSheet',
     component: ViewTeamSheet,
     props: true,
-    beforeEnter: (to, from, next) => { // activar
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('myTeams'),
       breadcrumb: {
         text: i18n.global.t('myTeams'),
@@ -379,15 +351,8 @@ const routes = [
     path: '/vgc/match-record/tournament/:id_user',
     name: 'ViewMyStatsMatch',
     component: ViewMyStatsMatch,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('matchRecordSection.tournamentList'),
       breadcrumb: {
         text: i18n.global.t('profile'),
@@ -400,15 +365,8 @@ const routes = [
     path: '/tournament/add-tournament/:id_user',
     name: 'ViewAddTournament',
     component: ViewAddTournament,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('organizerTournament'),
       breadcrumb: {
         text: i18n.global.t('profile'),
@@ -421,15 +379,8 @@ const routes = [
     path: '/tournament/add-standing/:id_torneo',
     name: 'ViewAddStanding',
     component: ViewAddStanding,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('organizerTournament'),
       breadcrumb: {
         text: i18n.global.t('addTournament'),
@@ -455,15 +406,9 @@ const routes = [
     path: '/list-users',
     name: 'ViewListUsers',
     component: ViewListUsers,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
+      requiresAdmin: true,
       title: i18n.global.t('listUsers'),
       breadcrumb: {
         text: i18n.global.t('profile'),
@@ -489,15 +434,8 @@ const routes = [
     path: '/tournament/organizar-torneo/:id_torneo',
     name: 'ViewOrgTorneo',
     component: ViewOrgTorneo,
-    beforeEnter: (to, from, next) => {
-      const authStore = useAuthStore(); // Usa el authStore de Pinia
-      if (!authStore.isAuthenticated) {
-        next({ path: '/login', query: { redirect: to.fullPath } });
-      } else {
-        next();
-      }
-    },
     meta: {
+      requiresAuth: true,
       title: i18n.global.t('organizerTournament'),
       breadcrumb: {
         text: i18n.global.t('addTournament'),
@@ -565,14 +503,22 @@ const router = createRouter({
   routes,
 });
 
-let initialSessionCheck;
 router.beforeEach(async (to) => {
-  if (!initialSessionCheck) {
-    initialSessionCheck = to.name === 'AuthCallback'
-      ? Promise.resolve()
-      : useAuthStore().confirmCookieSession().catch(() => false);
+  const authStore = useAuthStore();
+  if (to.name !== 'AuthCallback' && !to.meta.standalone) {
+    const session = authStore.initialize().then(() => authStore.checkExpiry());
+    if (to.name === 'Home' && !to.meta.requiresAuth && !to.meta.requiresAdmin) {
+      session.catch(error => console.error('Error al iniciar la sesión:', error));
+    } else {
+      await session;
+    }
+    if (to.meta.requiresAuth && !authStore.isAuthenticated) {
+      return { path: '/login', query: { redirect: to.fullPath } };
+    }
+    if (to.meta.requiresAdmin && !authStore.isAdmin) {
+      return { path: '/perfil', replace: true };
+    }
   }
-  await initialSessionCheck;
   if (to.meta.title) {
     document.title = to.meta.title;
   } else {
@@ -580,11 +526,14 @@ router.beforeEach(async (to) => {
   }
 })
 
-router.afterEach((to) => {
-  if (analytics) {
-    logEvent(analytics, "page_view", {
-      page_path: to.name === 'AuthCallback' ? to.path : to.fullPath,
-    });
+router.afterEach((to, from, failure) => {
+  if (analytics && !failure) {
+    const page = analyticsPage({
+      origin: window.location.origin,
+      pathname: to.path,
+    }, document.referrer);
+    if (from.matched.length) page.page_referrer = window.location.origin + from.path;
+    logEvent(analytics, "page_view", page);
   }
 });
 

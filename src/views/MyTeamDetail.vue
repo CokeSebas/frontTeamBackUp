@@ -196,18 +196,10 @@
                   <button
                     type="button"
                     class="action-button action-button--soft copy-button"
-                    @click="copyText"
+                    @click="copyText(team.url_paste)"
                   >
                     {{ $t('buttons.copyPaste') }}
                   </button>
-
-                  <span
-                    v-if="copyFeedback"
-                    :class="['copy-feedback', copyFeedbackType]"
-                    aria-live="polite"
-                  >
-                    {{ copyFeedback }}
-                  </span>
                 </dd>
               </div>
 
@@ -268,6 +260,30 @@
               >
                 {{ $t('buttons.goToTeamsheet') }}
               </button>
+              <button
+                v-if="showdownText"
+                type="button"
+                class="action-button action-button--soft"
+                @click="copyText(showdownText)"
+              >
+                {{ $t('teamSheetSection.copyTeam') }}
+              </button>
+              <button
+                v-if="pokemonList.length"
+                type="button"
+                :disabled="sharing"
+                class="action-button action-button--soft"
+                @click="shareTeam"
+              >
+                {{ sharing ? $t('loading') : $t('teamSheetSection.openTeam') }}
+              </button>
+              <span
+                v-if="copyFeedback"
+                :class="['copy-feedback', copyFeedbackType]"
+                aria-live="polite"
+              >
+                {{ copyFeedback }}
+              </span>
             </div>
 
             <div class="share-section">
@@ -297,8 +313,11 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { shareTeam } from '../utils/shareTeam.mjs';
+import { copyTeamText } from '../utils/copyTeamText.mjs';
+import { exportSavedTeam } from '../utils/showdownExport.mjs';
+import { teamsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import { unref } from 'vue';
 import { useHead } from '@vueuse/head';
 import ShareButtons from '../components/ShareButtons.vue';
@@ -313,11 +332,7 @@ export default {
   },
 
   inject: {
-    apiUrl: {
-      from: 'apiUrl',
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       from: 'gifLoading',
       default: ''
     },
@@ -343,6 +358,7 @@ export default {
       team: null,
       isLoading: false,
       error: '',
+      sharing: false,
       copyFeedback: '',
       copyFeedbackType: 'success',
       copyFeedbackTimer: null,
@@ -359,6 +375,10 @@ export default {
 
     loadingImage() {
       return String(unref(this.gifLoading) || '').trim();
+    },
+
+    showdownText() {
+      return exportSavedTeam(this.pokemonList);
     },
 
     pokemonList() {
@@ -388,21 +408,7 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path) {
-      const base = String(unref(this.apiUrl) || '')
-        .replace(/\/+$/, '');
-      const normalizedPath = String(path || '')
-        .replace(/^\/+/, '');
-
-      return `${base}/${normalizedPath}`;
-    },
-
-    isCanceledRequest(error) {
-      return (
-        error?.name === 'CanceledError' ||
-        error?.code === 'ERR_CANCELED'
-      );
-    },
+    shareTeam,
 
     normalizeTeam(payload) {
       if (!payload || typeof payload !== 'object') {
@@ -440,28 +446,13 @@ export default {
       this.error = '';
 
       try {
-        const response = await api.get(
-          this.buildApiUrl(
-            `teams/team-user/${encodeURIComponent(teamId)}`
-          ),
-          {
-            signal: controller.signal,
-          }
-        );
+        const response = await teamsService.getPrivate(teamId, {
+          params: { view: 'detail' },
+          signal: controller.signal,
+        });
 
-        const responseData = response?.data;
-        const payload =
-          responseData?.data ??
-          responseData?.salida?.[0]?.data ??
-          null;
-
-        if (
-          !payload ||
-          (
-            responseData?.status &&
-            responseData.status !== 'success'
-          )
-        ) {
+        const payload = response.data;
+        if (!payload) {
           throw new Error('Invalid team response');
         }
 
@@ -483,7 +474,7 @@ export default {
         void this.trackView();
         void this.trackAppEventSafely();
       } catch (error) {
-        if (this.isCanceledRequest(error)) {
+        if (isCanceledRequest(error)) {
           return;
         }
 
@@ -491,7 +482,7 @@ export default {
 
         this.team = null;
         this.error =
-          error?.response?.data?.message ||
+          getApiErrorMessage(error) ||
           this.$t('responseApisSeccion.loadingDataError') ||
           'No fue posible cargar el equipo.';
       } finally {
@@ -564,7 +555,7 @@ export default {
             `detalle del team ${this.team?.team_name || ''}, teamId: ${this.id}`,
           teamName: this.team?.team_name || null
         };
-        await trackAppEvent(this.apiUrl, params);
+        await trackAppEvent(params);
       } catch (error) {
         console.warn('No se pudo registrar el evento de la aplicación:', error);
       }
@@ -581,19 +572,15 @@ export default {
       return name.charAt(0).toLocaleUpperCase() || '?';
     },
 
-    async copyText() {
-      const text = String(this.team?.url_paste || '').trim();
+    async copyText(value) {
+      const text = String(value || '').trim();
 
       if (!text) {
         return;
       }
 
       try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          this.copyWithFallback(text);
-        }
+        await copyTeamText(text);
 
         this.setCopyFeedback(
           this.$t('responseApisSeccion.copySuccess'),
@@ -606,26 +593,6 @@ export default {
           this.$t('responseApisSeccion.copyError'),
           'error'
         );
-      }
-    },
-
-    copyWithFallback(text) {
-      const textarea = document.createElement('textarea');
-
-      try {
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-
-        document.body.appendChild(textarea);
-        textarea.select();
-
-        if (!document.execCommand('copy')) {
-          throw new Error('Fallback copy failed');
-        }
-      } finally {
-        textarea.remove();
       }
     },
 
@@ -642,10 +609,10 @@ export default {
 
     goToTeamsheet() {
       this.$router.push({
-        name: 'ViewTeamSheetPublic',
+        name: 'ViewTeamSheet',
         params: {
-          id_team: this.id,
-          type: 'public'
+          id: this.id,
+          type: 'private'
         }
       });
     },

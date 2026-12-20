@@ -377,6 +377,9 @@
 </template>
 
 <script setup>
+import { pokemonService, tournamentsService } from '@/services/modules';
+import { getTournamentErrorMessage, getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -386,9 +389,7 @@ import {
   unref,
   watch
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
-import { tournamentRequestError } from '@/services/tournamentRequests.mjs';
+
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -400,7 +401,6 @@ let requestController = null;
 let themeObserver = null;
 
 const mode = inject('mode', ref('light'));
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 
 const route = useRoute();
@@ -532,19 +532,8 @@ const normalizeText = (value) =>
     .trim()
     .toLocaleLowerCase();
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return baseUrl ? `${baseUrl}/${cleanPath}` : `/${cleanPath}`;
-};
-
 const normalizePokemonList = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+  const source = listData(data);
 
   return source
     .filter(
@@ -578,12 +567,9 @@ function isPlayerComplete(player) {
 }
 
 const loadPokemons = async (signal) => {
-  const response = await api.get(
-    buildApiUrl('pokemon-seeder'),
-    { signal }
-  );
+  const response = await pokemonService.catalog({ signal });
 
-  const normalizedList = normalizePokemonList(response?.data);
+  const normalizedList = normalizePokemonList(response);
 
   if (!normalizedList.length) {
     throw new Error('EMPTY_POKEMON_LIST');
@@ -597,16 +583,9 @@ const loadTournamentData = async (signal) => {
     throw new Error('INVALID_TOURNAMENT_ID');
   }
 
-  const response = await api.get(
-    buildApiUrl(
-      `tournaments/with-standing/${encodeURIComponent(
-        tournamentId.value
-      )}`
-    ),
-    { signal }
-  );
+  const response = await tournamentsService.withStanding(tournamentId.value, { signal });
 
-  const responseData = response?.data?.data || response?.data;
+  const responseData = response?.data;
 
   if (!responseData || typeof responseData !== 'object') {
     throw new Error('INVALID_TOURNAMENT_RESPONSE');
@@ -644,9 +623,7 @@ const initializeView = async () => {
     ]);
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.name === 'AbortError' ||
-      api.isCancel?.(error)
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -657,7 +634,7 @@ const initializeView = async () => {
     );
 
     loadingError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       'No se pudo cargar la información necesaria.';
   } finally {
     if (requestController === currentController) {
@@ -948,10 +925,7 @@ const saveTop = async () => {
       players: createPayloadPlayers()
     };
 
-    await api.post(
-      buildApiUrl('tournament-top-players/bulk'),
-      payload
-    );
+    await tournamentsService.saveTop(payload);
 
     await Swal.fire({
       icon: 'success',
@@ -970,7 +944,7 @@ const saveTop = async () => {
     await Swal.fire({
       icon: 'error',
       title: 'Error',
-      text: tournamentRequestError(error, 'No se pudo guardar el top')
+      text: getTournamentErrorMessage(error, 'No se pudo guardar el top')
     });
   } finally {
     saving.value = false;

@@ -592,6 +592,10 @@
 </template>
 
 <script setup>
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
+import { useAuthStore } from '@/stores/authStore';
 import {
   computed,
   inject,
@@ -600,13 +604,11 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import Swal from 'sweetalert2';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
-const apiUrl = inject('apiUrl', '');
 const mode = inject('mode', ref('light'));
 const gifLoading = inject('gifLoading', '');
 
@@ -643,10 +645,7 @@ const isDark = computed(
     detectedDarkTheme.value
 );
 
-const isAdmin = computed(() =>
-  typeof window !== 'undefined' &&
-  sessionStorage.getItem('isAdmin') === 'true'
-);
+const authStore = useAuthStore();
 
 const normalizeSearchText = (value) =>
   String(value || '')
@@ -686,28 +685,6 @@ const clearSearch = () => {
   searchTerm.value = '';
 };
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return baseUrl
-    ? `${baseUrl}/${cleanPath}`
-    : `/${cleanPath}`;
-};
-
-const getAuthHeaders = () => {
-  const token =
-    typeof window !== 'undefined'
-      ? localStorage.getItem('token')
-      : null;
-
-  return token
-    ? { Authorization: `Bearer ${token}` }
-    : {};
-};
-
 const normalizeBoolean = (value) =>
   value === true ||
   value === 1 ||
@@ -726,13 +703,7 @@ const createClientId = (user, index) => {
 };
 
 const normalizeUsers = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.salida?.[0]?.data)
-      ? data.salida[0].data
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
+  const source = listData(data);
 
   return source
     .filter((user) => user && typeof user === 'object')
@@ -757,12 +728,8 @@ const normalizeUsers = (data) => {
     }));
 };
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const loadUsers = async () => {
-  if (!isAdmin.value) {
+  if (!authStore.isAdmin) {
     loading.value = false;
     accessDenied.value = true;
     users.value = [];
@@ -779,24 +746,24 @@ const loadUsers = async () => {
   loadController = currentController;
 
   try {
-    const response = await api.get(
-      buildApiUrl('users'),
-      {
-        headers: getAuthHeaders(),
-        signal: currentController.signal
-      }
-    );
+    const response = await usersService.list({
+      signal: currentController.signal
+    });
 
-    users.value = normalizeUsers(response?.data);
+    users.value = normalizeUsers(response);
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;
     }
 
-    console.error('Error al cargar usuarios:', error);
     users.value = [];
+    if (error?.response?.status === 403) {
+      accessDenied.value = true;
+      return;
+    }
+    console.error('Error al cargar usuarios:', error);
     loadError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.loadingDataError') ||
       'No se pudieron cargar los usuarios.';
   } finally {
@@ -915,7 +882,6 @@ const createUserPayload = (user) => ({
 });
 
 const responseHasError = (data) =>
-  data?.salida?.[0]?.status === 'error' ||
   data?.status === 'error' ||
   data?.success === false;
 
@@ -945,16 +911,12 @@ const saveUser = async (user) => {
   const payload = createUserPayload(user);
 
   try {
-    const response = await api.post(
-      buildApiUrl(`users/edit/${user.id}`),
-      payload,
+    const response = await usersService.edit(user.id, payload,
       {
-        headers: getAuthHeaders(),
         signal: saveController.signal
-      }
-    );
+      });
 
-    if (responseHasError(response?.data)) {
+    if (responseHasError(response)) {
       throw new Error('UPDATE_USER_FAILED');
     }
 
@@ -978,7 +940,7 @@ const saveUser = async (user) => {
     console.error('Error al actualizar usuario:', error);
 
     user.rowError =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       'No se pudo actualizar el usuario.';
 
     await Swal.fire({

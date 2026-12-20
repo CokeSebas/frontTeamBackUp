@@ -16,7 +16,28 @@
 
 <hr>
 
+## Configuración de la API
+
+Copia [.env.example](./.env.example) a `.env.local` y asigna a `VUE_APP_API_KEY` el valor de `API_KEY` del backend correspondiente. Reinicia el servidor de desarrollo después de cambiarlo.
+
+Para Firebase, configura el secreto de GitHub Actions `VUE_APP_API_KEY` antes de compilar. Vue CLI incorpora este valor al JavaScript público: no lo uses como autorización de usuario ni para operaciones privilegiadas.
+
 Documentación para desarrollo: [vistas y estilos compartidos](docs/vistas-y-estilos.md).
+
+## Privacidad de Analytics
+
+El archivo local `src/firebase.ts` está excluido de Git. En cada entorno, inicializa Analytics con este bloque **en lugar de** `getAnalytics(app)` para evitar una vista automática con la URL completa:
+
+```js
+import { initializeAnalytics } from 'firebase/analytics';
+import { analyticsConfig } from './services/analyticsPage.mjs';
+
+export const analytics = typeof window === 'undefined' ? undefined : initializeAnalytics(app, {
+  config: analyticsConfig(window.location, document.referrer),
+});
+```
+
+Vue Router registra las vistas manualmente. En el flujo web de GA4, desactiva la medición automática de vistas por cambios en el historial para evitar eventos adicionales con la URL original.
 
 <h2>📋 Descripción</h2>
 

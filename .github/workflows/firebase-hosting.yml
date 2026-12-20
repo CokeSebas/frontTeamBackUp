@@ -23,6 +23,8 @@ jobs:
 
       - name: Build project
         run: npm run build  # Genera la carpeta dist/
+        env:
+          VUE_APP_API_KEY: ${{ secrets.VUE_APP_API_KEY }}
 
       - name: Deploy to Firebase Hosting
         uses: w9jds/firebase-action@v1.5.0

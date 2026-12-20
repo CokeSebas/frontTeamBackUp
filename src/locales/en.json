@@ -1,4 +1,12 @@
 {
+  "httpErrors": {
+    "network": "Could not connect to the server.",
+    "timeout": "The request timed out.",
+    "tooLarge": "The file is too large.",
+    "rateLimit": "Too many requests. Try again later.",
+    "server": "The server could not complete the request.",
+    "configuration": "API configuration error."
+  },
   "googleAuth": {
     "continue": "Continue with Google",
     "checking": "Confirming your session…",
@@ -102,7 +110,15 @@
     "selectSubFormat": "Select a regulation",
     "searchTeam": "Search Team by name",
     "codeRental": "Rental Code",
-    "teamTip": "Import a Poképaste or a Showdown team and add all the necessary information to share it.",
+    "teamTip": "Import a team, build it manually or use two Pokémon Champions screenshots.",
+    "entryHelp": "How to enter your team",
+    "tips": {
+      "paste": "Paste a Poképaste link or the full Showdown text. Saving uses the active tab.",
+      "manual": "Expand each Pokémon with the arrow. Enter final level 50 stats, not SPs. Review cards marked in red.",
+      "images": "Drop both Moves & More and Stats screenshots together or select one per card. After processing, review red cards and replace nicknames with species.",
+      "showdown": "Text is generated in English. Edit cards first: changes regenerate the text. Use Import to send it to the first tab or copy it directly.",
+      "visibility": "Enable to publish the full team. Even if private, you can later share an Open Team List link without SPs, IVs or notes."
+    },
     "": ""
   },
   "pokemonsSeccion": {
@@ -130,6 +146,21 @@
     "subTittleSwal": "Now you can create a team.",
     "createTip": "Save a set of Pokémon Showdown along with companions, calculations, and usage notes.",
     "": ""
+  },
+  "regulation": {
+    "create": "Create regulation",
+    "name": "Regulation name",
+    "short": "Abbreviation (optional)",
+    "success": "Regulation created: {name} (ID: {id}).",
+    "duplicate": "A regulation with this name already exists.",
+    "error": "Could not create the regulation."
+  },
+  "sheetSync": {
+    "title": "Sync teams",
+    "url": "Google Sheets URL (CSV)",
+    "confirm": "New teams will be published and users notified. Continue?",
+    "result": "Teams in CSV: {total}. New: {added}.",
+    "error": "Could not complete the sync."
   },
   "profileSeccion": {
     "title": "User Profile",
@@ -272,6 +303,27 @@
     "fileUploaded": "File uploaded successfully!"
   },
   "teamSheetSection": {
+    "importTab": "Import",
+    "dropImages": "Drag one image here or drop both together.",
+    "imagesTab": "Images",
+    "finishEntry": "Complete the team in the active tab before saving.",
+    "manualStats": "Enter final stats at level 50.",
+    "imageReview": "Always check species, items, abilities, natures, moves and stats. Replace nicknames with species. Editing cards regenerates the text; the PDF uses the cards.",
+    "missingSpecies": "Enter species for slots",
+    "checkSlots": "Check translations and SPs in these slots. Uncertain or incompatible SPs are omitted",
+    "openTeam": "View open team",
+    "openTitle": "Open Team List",
+    "views": "Views",
+    "sharedOn": "Shared on",
+    "shareError": "Unable to share the team.",
+    "openNotice": "This link shows only the team, without SPs or IVs.",
+    "copyLink": "Copy link",
+    "badTeamLink": "Invalid team link.",
+    "compact": "Compact",
+    "extended": "Extended",
+    "copyTeam": "Copy Showdown",
+    "useTeam": "Use in Create team",
+    "copied": "Team copied",
     "title": "Team List",
     "playerName": "Player Name",
     "trainerName": "Trainer Name",

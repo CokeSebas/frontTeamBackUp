@@ -1,4 +1,12 @@
 {
+  "httpErrors": {
+    "network": "No se pudo conectar con el servidor.",
+    "timeout": "La solicitud tardó demasiado.",
+    "tooLarge": "El archivo supera el tamaño permitido.",
+    "rateLimit": "Demasiadas solicitudes. Inténtalo más tarde.",
+    "server": "El servidor no pudo completar la solicitud.",
+    "configuration": "Error de configuración de la API."
+  },
   "googleAuth": {
     "continue": "Continuar con Google",
     "checking": "Confirmando tu sesión…",
@@ -102,7 +110,15 @@
     "selectSubFormat": "Seleccione una regulación",
     "searchTeam": "Buscar Equipo por nombre",
     "codeRental": "Código de alquiler",
-    "teamTip": "Importa un Poképaste o un equipo de Showdown y agrega toda la información necesaria para compartirlo.",
+    "teamTip": "Importa un equipo, créalo a mano o usa dos capturas de Pokémon Champions.",
+    "entryHelp": "Cómo ingresar tu equipo",
+    "tips": {
+      "paste": "Pega el enlace de Poképaste o el texto completo de Showdown. Al guardar se usa el contenido de la pestaña activa.",
+      "manual": "Despliega cada Pokémon con la flecha. Ingresa sus estadísticas finales a nivel 50, no los SPs. Revisa las fichas en rojo.",
+      "images": "Arrastra juntas las capturas de Datos varios y Características, o elige una por tarjeta. Al procesarlas, revisa las fichas rojas y reemplaza los motes por la especie.",
+      "showdown": "El texto se genera en inglés. Corrige primero las fichas: al cambiar una se regenera el texto. Usa Importar para pasarlo a la primera pestaña o cópialo directamente.",
+      "visibility": "Activa esta opción para publicar el equipo completo. Si lo dejas privado, después puedes compartir un enlace de Equipo abierto sin SPs, IVs ni notas."
+    },
     "": ""
   },
   "pokemonsSeccion": {
@@ -130,6 +146,21 @@
     "subTittleSwal": "Ahora puedes crear un equipo.",
     "createTip": "Guarda un set de Pokémon Showdown junto con sus compañeros, cálculos y notas de uso.",
     "": ""
+  },
+  "regulation": {
+    "create": "Crear regulación",
+    "name": "Nombre de la regulación",
+    "short": "Abreviatura (opcional)",
+    "success": "Regulación creada: {name} (ID: {id}).",
+    "duplicate": "Ya existe una regulación con ese nombre.",
+    "error": "No se pudo crear la regulación."
+  },
+  "sheetSync": {
+    "title": "Sincronizar equipos",
+    "url": "URL de Google Sheets (CSV)",
+    "confirm": "Se publicarán los equipos nuevos y se notificará a los usuarios. ¿Continuar?",
+    "result": "Equipos en el CSV: {total}. Nuevos: {added}.",
+    "error": "No se pudo completar la sincronización."
   },
   "profileSeccion": {
     "title": "Perfil Usuario",
@@ -272,6 +303,27 @@
     "fileUploaded": "Archivo subido con exito!"
   },
   "teamSheetSection": {
+    "importTab": "Importar",
+    "dropImages": "Arrastra una imagen aquí o suelta las dos juntas.",
+    "imagesTab": "Imágenes",
+    "finishEntry": "Completa el equipo en la pestaña activa antes de guardar.",
+    "manualStats": "Ingresa las estadísticas finales a nivel 50.",
+    "imageReview": "Revisa siempre la especie, el objeto, la habilidad, la naturaleza, los movimientos y las estadísticas. Si hay un mote, completa la especie. Editar las fichas regenera el texto; el PDF usa las fichas.",
+    "missingSpecies": "Completa la especie en las posiciones",
+    "checkSlots": "Revisa traducciones y SPs en estas posiciones. Se omiten los SPs dudosos o incompatibles",
+    "openTeam": "Ver equipo abierto",
+    "openTitle": "Equipo abierto",
+    "views": "Visitas",
+    "sharedOn": "Compartido el",
+    "shareError": "No se pudo compartir el equipo.",
+    "openNotice": "Este enlace muestra solo las fichas, sin SPs ni IVs.",
+    "copyLink": "Copiar enlace",
+    "badTeamLink": "El enlace del equipo no es válido.",
+    "compact": "Compacto",
+    "extended": "Ampliado",
+    "copyTeam": "Copiar Showdown",
+    "useTeam": "Usar en Crear equipo",
+    "copied": "Equipo copiado",
     "title": "Hoja de Equipo",
     "playerName": "Nombre del Jugador",
     "trainerName": "Nombre del Entrenador",

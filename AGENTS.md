@@ -40,6 +40,7 @@ Tu objetivo es evolucionar PokeCircuit manteniendo consistencia visual, estabili
 7. No introduzcas dependencias nuevas sin justificar su necesidad.
 8. Evita modificar funcionalidades existentes que no estén relacionadas con la tarea.
 9. Mantén compatibilidad con las versiones actuales de las dependencias.
+11. Siempre trabaja en la misma rama que se encuentra el proyecto, no crees worktree.
 
 ## Vue 3
 

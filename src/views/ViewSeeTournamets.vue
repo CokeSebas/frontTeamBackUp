@@ -314,8 +314,10 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { tournamentsService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
+
 import Paginator from '@/components/AppPaginator.vue';
 
 export default {
@@ -326,10 +328,7 @@ export default {
   },
 
   inject: {
-    apiUrl: {
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       default: ''
     },
     mode: {
@@ -404,14 +403,6 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path = '') {
-      const baseUrl = String(this.apiUrl || '').replace(/\/+$/, '');
-      const cleanPath = String(path || '').replace(/^\/+/, '');
-
-      return baseUrl
-        ? `${baseUrl}/${cleanPath}`
-        : `/${cleanPath}`;
-    },
 
     handlePageChanged(paginatedItems) {
       this.currentItems = Array.isArray(paginatedItems)
@@ -431,18 +422,13 @@ export default {
       this.errorMessage = '';
 
       try {
-        const response = await api.get(this.buildApiUrl('tournaments'));
+        const response = await tournamentsService.list();
 
         if (currentRequestId !== this.requestId) {
           return;
         }
 
-        const responseData = response?.data;
-        const tournamentList = Array.isArray(responseData)
-          ? responseData
-          : Array.isArray(responseData?.data)
-            ? responseData.data
-            : [];
+        const tournamentList = listData(response);
 
         this.tournaments = tournamentList.filter((tournament) => tournament && tournament.id);
       } catch (error) {
@@ -454,8 +440,7 @@ export default {
         this.tournaments = [];
 
         const backendMessage =
-          error?.response?.data?.message
-          || error?.response?.data?.error;
+          getApiErrorMessage(error);
 
         this.errorMessage =
           backendMessage

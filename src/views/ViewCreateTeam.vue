@@ -13,8 +13,7 @@
           <h1>{{ $t('createTeam') }}</h1>
 
           <p class="page-header__description">
-            Importa un Poképaste o un equipo de Showdown y agrega
-            toda la información necesaria para compartirlo.
+            {{ $t('teamsSeccion.teamTip') }}
           </p>
 
           <div class="page-header__meta" aria-hidden="true">
@@ -32,48 +31,50 @@
         >
           <div class="form-layout">
             <section class="paste-panel">
-              <div class="field-group paste-field">
-                <label for="team-raw-input">
-                  {{ $t('teamsSeccion.urlPaste') }}
-                </label>
+              <ViewTeamSheet ref="teamEditor" import-only @import-team="applyImageTeam">
+                <div class="field-group paste-field">
+                  <label for="team-raw-input">
+                    {{ $t('teamsSeccion.urlPaste') }}
+                  </label>
 
-                <textarea
-                  id="team-raw-input"
-                  v-model="team.rawInput"
-                  class="form-control big-textarea"
-                  :class="{
-                    'is-invalid':
+                  <textarea
+                    id="team-raw-input"
+                    v-model="team.rawInput"
+                    class="form-control big-textarea"
+                    :class="{
+                      'is-invalid':
+                        touched.rawInput && validation.rawInput
+                    }"
+                    spellcheck="false"
+                    :disabled="isSubmitting"
+                    :aria-invalid="
+                      touched.rawInput &&
+                      Boolean(validation.rawInput)
+                    "
+                    :aria-describedby="
                       touched.rawInput && validation.rawInput
-                  }"
-                  spellcheck="false"
-                  :disabled="isSubmitting"
-                  :aria-invalid="
-                    touched.rawInput &&
-                    Boolean(validation.rawInput)
-                  "
-                  :aria-describedby="
-                    touched.rawInput && validation.rawInput
-                      ? 'team-raw-input-error'
-                      : undefined
-                  "
-                  placeholder="https://pokepast.es/...
+                        ? 'team-raw-input-error'
+                        : undefined
+                    "
+                    placeholder="https://pokepast.es/...
 
 o pega aquí el equipo completo de Pokémon Showdown..."
-                  @blur="touched.rawInput = true"
-                  @input="clearFormError"
-                />
+                    @blur="touched.rawInput = true"
+                    @input="clearFormError"
+                  />
 
-                <p
-                  v-if="
-                    touched.rawInput &&
-                    validation.rawInput
-                  "
-                  id="team-raw-input-error"
-                  class="field-error"
-                >
-                  {{ validation.rawInput }}
-                </p>
-              </div>
+                  <p
+                    v-if="
+                      touched.rawInput &&
+                      validation.rawInput
+                    "
+                    id="team-raw-input-error"
+                    class="field-error"
+                  >
+                    {{ validation.rawInput }}
+                  </p>
+                </div>
+              </ViewTeamSheet>
             </section>
 
             <section class="details-panel">
@@ -387,9 +388,10 @@ o pega aquí el equipo completo de Pokémon Showdown..."
                 </div>
 
                 <div class="field-group full-width public-field">
-                  <span id="team-public-label" class="public-label">
-                    {{ $t('teamsSeccion.isPublic') }}
-                  </span>
+                  <div class="visibility-help">
+                    <span id="team-public-label" class="public-label">{{ $t('teamsSeccion.isPublic') }}</span>
+                    <FieldTip id="team-public-help" :label="$t('teamsSeccion.isPublic')" :text="$t('teamsSeccion.tips.visibility')" />
+                  </div>
 
                   <label class="switch" for="team-is-public">
                     <input
@@ -447,8 +449,14 @@ o pega aquí el equipo completo de Pokémon Showdown..."
 </template>
 
 <script setup>
+import FieldTip from '@/components/FieldTip.vue';
+import ViewTeamSheet from './ViewTeamSheet.vue';
+import { formatsService, teamsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
+  nextTick,
   inject,
   onBeforeUnmount,
   onMounted,
@@ -456,8 +464,7 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import Swal from 'sweetalert2';
 import { useHead } from '@vueuse/head';
 import { useRoute, useRouter } from 'vue-router';
@@ -466,13 +473,19 @@ import { useAuthStore } from '@/stores/authStore';
 
 const STORAGE_KEY = 'formTeam';
 
-const apiUrl = inject('apiUrl', '');
 const mode = inject('mode', 'light');
 
 const router = useRouter();
 const route = useRoute();
 const authStore = useAuthStore();
 const { t } = useI18n();
+
+const teamEditor = ref(null);
+const applyImageTeam = text => {
+  team.rawInput = text;
+  clearFormError();
+  nextTick(() => document.getElementById('team-raw-input')?.focus());
+};
 
 const isSubmitting = ref(false);
 const isLoadingFormats = ref(false);
@@ -613,13 +626,6 @@ useHead({
   ]
 });
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const clearFormError = () => {
   formError.value = '';
 };
@@ -632,11 +638,7 @@ const touchRequiredFields = () => {
 };
 
 const normalizeFormats = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+  const source = listData(data);
 
   return source
     .filter(
@@ -653,11 +655,7 @@ const normalizeFormats = (data) => {
 };
 
 const normalizeSubFormats = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+  const source = listData(data);
 
   return source
     .filter(
@@ -685,14 +683,11 @@ const fetchFormats = async () => {
   formatsController = new AbortController();
 
   try {
-    const response = await api.get(
-      buildApiUrl('formats'),
-      {
-        signal: formatsController.signal
-      }
-    );
+    const response = await formatsService.list({
+      signal: formatsController.signal
+    });
 
-    const normalizedFormats = normalizeFormats(response?.data);
+    const normalizedFormats = normalizeFormats(response);
 
     if (!normalizedFormats.length) {
       throw new Error('EMPTY_FORMATS');
@@ -701,8 +696,7 @@ const fetchFormats = async () => {
     formats.value = normalizedFormats;
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -728,15 +722,12 @@ const getSubFormats = async () => {
   subFormatsController = new AbortController();
 
   try {
-    const response = await api.get(
-      buildApiUrl('subformats'),
-      {
-        signal: subFormatsController.signal
-      }
-    );
+    const response = await formatsService.subformats({
+      signal: subFormatsController.signal
+    });
 
     const normalizedSubFormats = normalizeSubFormats(
-      response?.data
+      response
     );
 
     if (!normalizedSubFormats.length) {
@@ -746,8 +737,7 @@ const getSubFormats = async () => {
     subFormats.value = normalizedSubFormats;
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -889,13 +879,21 @@ const createPayload = (userId) => {
 };
 
 const isSuccessfulResponse = (data) =>
-  data?.salida?.[0]?.status === 'success' ||
   data?.status === 'success' ||
   data?.success === true;
 
 const saveTeam = async () => {
   if (isSubmitting.value) {
     return;
+  }
+
+  const editor = teamEditor.value;
+  if (editor && editor.inputMode !== 'paste') {
+    if (editor.inputMode === 'images' || !editor.imageText.trim() || editor.imageResult.missing.length) {
+      formError.value = t('teamSheetSection.finishEntry');
+      return;
+    }
+    team.rawInput = editor.imageText.trim();
   }
 
   touchRequiredFields();
@@ -918,17 +916,14 @@ const saveTeam = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await api.post(
-      buildApiUrl('teams'),
-      createPayload(userId),
+    const response = await teamsService.create(createPayload(userId),
       {
         signal: requestController.signal
-      }
-    );
+      });
 
-    if (!isSuccessfulResponse(response?.data)) {
+    if (!isSuccessfulResponse(response)) {
       throw new Error(
-        response?.data?.message || 'CREATE_TEAM_FAILED'
+        response?.message || 'CREATE_TEAM_FAILED'
       );
     }
 
@@ -951,8 +946,7 @@ const saveTeam = async () => {
     await router.replace(redirectTo);
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -960,7 +954,7 @@ const saveTeam = async () => {
     console.error('Error al crear equipo:', error);
 
     formError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.addTeamError');
 
     await Swal.fire({
@@ -994,6 +988,11 @@ onMounted(() => {
   }
 
   restoreStoredTeam();
+  const { imageShowdown, ...navigation } = window.history.state || {};
+  if (typeof imageShowdown === 'string' && imageShowdown.trim()) {
+    applyImageTeam(imageShowdown);
+    window.history.replaceState(navigation, '');
+  }
   fetchFormats();
   getSubFormats();
 });
@@ -1058,15 +1057,22 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+.visibility-help {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: .5rem;
+}
+
 .team-form {
   width: 100%;
 }
 
 .form-layout {
   display: grid;
-  grid-template-columns:
-    minmax(20rem, 0.82fr)
-    minmax(0, 1.35fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
 }
@@ -1084,7 +1090,7 @@ onBeforeUnmount(() => {
 .paste-panel,
 .paste-field {
   display: flex;
-  min-height: 100%;
+  min-height: 0;
   flex-direction: column;
 }
 

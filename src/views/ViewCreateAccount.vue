@@ -308,6 +308,8 @@
 </template>
 
 <script setup>
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -316,14 +318,12 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { isAccountCreationSuccessful } from '@/services/accountFlow.mjs';
 import { useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { useI18n } from 'vue-i18n';
 
-const apiUrl = inject('apiUrl');
 const mode = inject('mode');
 
 const router = useRouter();
@@ -406,13 +406,6 @@ const hasErrors = computed(
     avatarUrlError.value
 );
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const clearServerError = () => {
   serverError.value = '';
 };
@@ -452,17 +445,14 @@ const saveUser = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await api.post(
-      buildApiUrl('users'),
-      createPayload(),
+    const response = await usersService.create(createPayload(),
       {
         signal: requestController.signal
-      }
-    );
+      });
 
-    if (!isAccountCreationSuccessful(response?.data)) {
+    if (!isAccountCreationSuccessful(response)) {
       throw new Error(
-        response?.data?.message || 'ACCOUNT_CREATION_FAILED'
+        response?.message || 'ACCOUNT_CREATION_FAILED'
       );
     }
 
@@ -477,8 +467,7 @@ const saveUser = async () => {
     await router.replace('/');
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -486,7 +475,7 @@ const saveUser = async () => {
     console.error('Error al crear la cuenta:', error);
 
     serverError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.errorAccountCreated');
 
     await Swal.fire({

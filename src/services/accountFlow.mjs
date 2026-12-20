@@ -1,10 +1,9 @@
 export function isAccountCreationSuccessful(data) {
-  return data?.salida?.[0]?.status === 'success' ||
-    data?.status === 'success' || data?.success === true || Number(data?.code) === 200 || Number(data?.code) === 201;
+  return data?.status === 'success';
 }
 
 export function getVerifiedSession(responseData) {
-  const result = responseData?.salida?.[0] || responseData;
+  const result = responseData;
   const successful = result?.status === 'success' || result?.success === true || Number(result?.code) === 200;
   const data = result?.data;
   const user = data?.user && typeof data.user === 'object' ? data.user : data;
@@ -18,15 +17,14 @@ export function getVerifiedSession(responseData) {
   return { user, token, userId };
 }
 
-export function saveVerifiedSession(session, authStore, storage) {
-  storage.setItem('token', session.token);
-  authStore.login(session.user, session.token, session.userId);
+export function saveVerifiedSession(session, authStore) {
+  return authStore.login(session.user, session.token, session.userId);
 }
 
 export function verificationError(error) {
   const data = error?.response?.data;
-  const code = data?.errorCode || data?.salida?.[0]?.code || data?.code;
-  const message = data?.message || data?.error || data?.salida?.[0]?.message;
+  const code = data?.errorCode || data?.code;
+  const message = data?.message || data?.error;
 
   if (code === 'VERIFICATION_TOKEN_EXPIRED') {
     return { canResend: true, detail: 'El enlace de verificación ha vencido.' };
@@ -45,9 +43,8 @@ export function verificationError(error) {
   };
 }
 
-export async function resendVerification(api, url, email) {
-  const response = await api.post(url, { email: email.trim().toLowerCase() });
-  const result = response?.data?.salida?.[0];
+export async function resendVerification(usersService, email) {
+  const result = await usersService.resendVerification({ email: email.trim().toLowerCase() });
   if (result?.status !== 'success') throw new Error('RESEND_FAILED');
   return result.message || 'Si tu cuenta está pendiente de activación, recibirás un nuevo enlace.';
 }

@@ -100,6 +100,8 @@
 </template>
 
 <script setup>
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -107,13 +109,11 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import Swal from 'sweetalert2';
 import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
-const apiUrl = inject('apiUrl');
 const mode = inject('mode');
 
 const router = useRouter();
@@ -147,27 +147,13 @@ const emailError = computed(() => {
     : 'Ingresa un correo electrónico válido.';
 });
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const clearFormError = () => {
   formError.value = '';
 };
 
 const responseHasError = (data) =>
-  data?.salida?.[0]?.status === 'error' ||
   data?.status === 'error' ||
   data?.success === false;
-
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
 
 const sendResetEmail = async () => {
   if (isSubmitting.value) {
@@ -187,17 +173,14 @@ const sendResetEmail = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await api.post(
-      buildApiUrl('users/forgot-password'),
-      {
-        email: normalizedEmail.value
-      },
-      {
-        signal: requestController.signal
-      }
-    );
+    const response = await usersService.forgotPassword({
+      email: normalizedEmail.value
+    },
+    {
+      signal: requestController.signal
+    });
 
-    if (responseHasError(response?.data)) {
+    if (responseHasError(response)) {
       throw new Error('RESET_EMAIL_FAILED');
     }
 
@@ -221,7 +204,7 @@ const sendResetEmail = async () => {
     );
 
     formError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.errorSendMailRecovyred');
 
     await Swal.fire({

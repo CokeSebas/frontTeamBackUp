@@ -1,5 +1,8 @@
 // src/main.js
 import { createApp } from 'vue';
+import api from './services/api';
+import { installApiSession } from './services/apiSession.mjs';
+import { useAuthStore } from './stores/authStore';
 import App from './App.vue';
 import router from './router';
 import 'bootstrap/dist/css/bootstrap.min.css';
@@ -17,13 +20,24 @@ const pinia = createPinia();
 const head = createHead();
 
 app.use(pinia);
+installApiSession(api, useAuthStore(pinia), process.env.VUE_APP_API_KEY, () => {
+  const route = router.currentRoute.value;
+  if (route.meta.requiresAuth) {
+    router.replace({ path: '/login', query: { redirect: route.fullPath } });
+  }
+});
 app.use(router);
 app.use(i18n);
 app.use(head);
 
 //app.component("font-awesome-icon", FontAwesomeIcon);
 
-app.mount('#app');
+// Avoid mounting the authenticated layout while the public snapshot loads.
+if (router.resolve(router.options.history.location).meta.standalone) {
+  router.isReady().then(() => app.mount('#app'));
+} else {
+  app.mount('#app');
+}
 
 //para usar local
 //npm run serve

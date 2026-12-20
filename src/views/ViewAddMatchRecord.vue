@@ -377,6 +377,9 @@
 </template>
 
 <script setup>
+import { matchesService, pokemonService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -386,7 +389,6 @@ import {
   unref,
   watch
 } from 'vue';
-import api from '@/services/api';
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -399,7 +401,6 @@ const VALID_RESULTS = new Set(['win', 'loss', 'tie']);
 let clientIdSequence = 0;
 
 const mode = inject('mode', ref('light'));
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 
 const router = useRouter();
@@ -493,13 +494,6 @@ const completedMatches = computed(() =>
   ).length
 );
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const getPokemonInputId = (match, pokemonIndex) =>
   `pokemon-${match.clientId}-${pokemonIndex}`;
 
@@ -543,11 +537,7 @@ const normalizeSearchText = (value) =>
     .trim();
 
 const normalizePokemonList = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+  const source = listData(data);
 
   return source
     .filter(
@@ -565,11 +555,9 @@ const normalizePokemonList = (data) => {
 };
 
 const loadPokemons = async () => {
-  const response = await api.get(
-    buildApiUrl('pokemon-seeder')
-  );
+  const response = await pokemonService.catalog();
 
-  const normalizedList = normalizePokemonList(response?.data);
+  const normalizedList = normalizePokemonList(response);
 
   if (!normalizedList.length) {
     throw new Error('EMPTY_POKEMON_LIST');
@@ -759,8 +747,7 @@ const getAuthData = () => {
   const session = authStore.getSessionIdentity();
   if (!session) throw new Error('INVALID_USER_TOKEN');
 
-  const config = session.token ? { headers: { Authorization: 'Bearer ' + session.token } } : {};
-  return { userId: session.userId, config };
+  return session;
 };
 
 const redirectToLogin = (query) => router.push({
@@ -791,8 +778,8 @@ const openRun = async () => {
       return;
     }
 
-    const { userId, config } = getAuthData();
-    const { data } = await api.post(buildApiUrl('matches/run-detail'), { userId, name }, config);
+    const { userId } = getAuthData();
+    const { data } = await matchesService.runDetail({ userId, name });
 
     team.value = createPokemonGroup(data.team);
     savedTeam.value = teamFingerprint();
@@ -808,7 +795,7 @@ const openRun = async () => {
     suggestions.value = {};
     closeSuggestions();
   } catch (error) {
-    validationError.value = error.response?.data?.message || t('matchRecordSection.openRunError');
+    validationError.value = getApiErrorMessage(error) || t('matchRecordSection.openRunError');
   } finally {
     opening.value = false;
   }
@@ -857,12 +844,12 @@ const saveRun = async ({ saveTeam = false, rounds = [] }) => {
       return;
     }
 
-    const { userId, config } = getAuthData();
+    const { userId } = getAuthData();
     const payload = { userId, tournamentName };
     if (saveTeam) payload.teamPokemonIds = teamIds.value;
     if (rounds.length) payload.matches = rounds.map(serializeMatch);
 
-    const { data } = await api.patch(buildApiUrl('matches/run'), payload, config);
+    const { data } = await matchesService.saveRun(payload);
     if (data?.saved !== true) throw new Error('RUN_NOT_SAVED');
 
     runOpened.value = true;
@@ -877,7 +864,7 @@ const saveRun = async ({ saveTeam = false, rounds = [] }) => {
       console.error('Error clearing pending run:', error);
     }
   } catch (error) {
-    validationError.value = error.response?.data?.message || t('matchRecordSection.saveRunError');
+    validationError.value = getApiErrorMessage(error) || t('matchRecordSection.saveRunError');
   } finally {
     saving.value = false;
   }

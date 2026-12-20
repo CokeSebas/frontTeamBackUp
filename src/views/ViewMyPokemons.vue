@@ -403,6 +403,9 @@
 </template>
 
 <script setup>
+import { formatsService, pokemonService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -414,8 +417,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
 
@@ -423,7 +425,6 @@ import Paginator from '@/components/AppPaginator.vue';
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";	
 
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', null);
 const mode = inject('mode', 'light');
 
@@ -502,36 +503,6 @@ const paginationKey = computed(
     `${filteredPokemons.value.length}`
 );
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .trim()
-    .replace(/\/+$/, '');
-
-  const cleanPath = String(path || '')
-    .trim()
-    .replace(/^\/+/, '');
-
-  return baseUrl
-    ? `${baseUrl}/${cleanPath}`
-    : `/${cleanPath}`;
-};
-
-const normalizeArrayResponse = (data) => {
-  if (Array.isArray(data)) {
-    return data;
-  }
-
-  if (Array.isArray(data?.data)) {
-    return data.data;
-  }
-
-  if (Array.isArray(data?.salida?.[0]?.data)) {
-    return data.salida[0].data;
-  }
-
-  return [];
-};
-
 const normalizeNumber = (value) => {
   const numericValue = Number(value);
 
@@ -541,7 +512,7 @@ const normalizeNumber = (value) => {
 };
 
 const normalizePokemons = (data) => {
-  const normalized = normalizeArrayResponse(data)
+  const normalized = listData(data)
     .filter(
       (pokemon) =>
         pokemon &&
@@ -611,7 +582,7 @@ const normalizePokemons = (data) => {
 };
 
 const normalizeSubFormats = (data) => {
-  const normalized = normalizeArrayResponse(data)
+  const normalized = listData(data)
     .filter(
       (subFormat) =>
         subFormat &&
@@ -643,16 +614,6 @@ const normalizeSubFormats = (data) => {
   );
 };
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
-const getErrorMessage = (error, fallback) =>
-  error?.response?.data?.message ||
-  error?.response?.data?.error ||
-  error?.message ||
-  fallback;
-
 const getSessionData = () => useAuthStore().getSessionIdentity();
 
 const goToLogin = () => {
@@ -682,14 +643,6 @@ const registerListEvent = async () => {
   }
 };
 
-const trackAppEventSafely = async (eventData) => {
-  try {
-    await trackAppEvent(apiUrl, eventData);
-  } catch (error) {
-    console.warn('No se pudo registrar el evento de la aplicación:', error);
-  }
-};
-
 const loadPokemons = async () => {
   const session = getSessionData();
 
@@ -713,23 +666,20 @@ const loadPokemons = async () => {
   loadError.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl(`pokemon/pokes-user/${session.userId}`),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await pokemonService.getByUser(session.userId, {
+      signal: controller.signal
+    });
 
     if (pokemonsController !== controller) {
       return;
     }
 
-    pokemons.value = normalizePokemons(response?.data);
+    pokemons.value = normalizePokemons(response);
     selectedPokemonIds.value = [];
 
     void registerListEvent();
 
-    void trackAppEventSafely({
+    void trackAppEvent({
       userAgent: navigator.userAgent,
       date: new Date().toISOString(),
       type: 'list_pokemons_user',
@@ -737,7 +687,7 @@ const loadPokemons = async () => {
         `userName: ${localStorage.getItem('userName') || ''} ` +
         'listado de pokemons'
     });
-    
+
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;
@@ -745,7 +695,7 @@ const loadPokemons = async () => {
 
     console.error('Error al cargar Pokémon:', error);
 
-    if (error?.response?.status === 401) {
+    if (error?.authFailure === 'session') {
       sessionError.value =
         'Tu sesión expiró. Inicia sesión nuevamente.';
       pokemons.value = [];
@@ -755,7 +705,7 @@ const loadPokemons = async () => {
 
     pokemons.value = [];
     selectedPokemonIds.value = [];
-    loadError.value = getErrorMessage(
+    loadError.value = getApiErrorMessage(
       error,
       t('responseApisSeccion.loadingDataError') ||
         'No se pudieron cargar los Pokémon.'
@@ -778,18 +728,15 @@ const loadSubFormats = async () => {
   subFormatsError.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl('subformats'),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await formatsService.subformats({
+      signal: controller.signal
+    });
 
     if (subFormatsController !== controller) {
       return;
     }
 
-    subFormats.value = normalizeSubFormats(response?.data);
+    subFormats.value = normalizeSubFormats(response);
   } catch (error) {
     if (isCanceledRequest(error)) {
       return;
@@ -798,7 +745,7 @@ const loadSubFormats = async () => {
     console.error('Error al cargar subformatos:', error);
 
     subFormats.value = [];
-    subFormatsError.value = getErrorMessage(
+    subFormatsError.value = getApiErrorMessage(
       error,
       'No se pudieron cargar los subformatos.'
     );

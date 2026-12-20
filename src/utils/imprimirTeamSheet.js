@@ -13,7 +13,7 @@ import text3 from './fonts/font3.js';
 
 /** Resources */
 import pokedex from './resources/Showdown/pokedex.js';
-import natures from './resources/Showdown/natures.js';
+import { calculateStats, resolveNatureName, getNatureEffect } from './teamStats.mjs';
 import PokeTranslator from './resources/Pokes/TranslatorPokes.js';
 import AbilityTranslator from './resources/Abilities/TranslatorAbilities.js';
 import TypeTranslator from './resources/Types/TranslatorTypes.js';
@@ -25,115 +25,6 @@ import { jsPDF } from 'jspdf';
 import { Koffing } from './koff.mjs';
 
 import { generateAllLanguageOTS } from './generateAllLanguageOTS.js';
-
-/**
- * NATURALEZAS
- * Reconoce nombres en español e inglés.
- * Se utiliza la clave inglesa de Pokémon Showdown.
- */
-const NATURE_EFFECTS = {
-  Adamant: ['atk', 'spa'],
-  Bold: ['def', 'atk'],
-  Brave: ['atk', 'spe'],
-  Calm: ['spd', 'atk'],
-  Careful: ['spd', 'spa'],
-  Gentle: ['spd', 'def'],
-  Hasty: ['spe', 'def'],
-  Impish: ['def', 'spa'],
-  Jolly: ['spe', 'spa'],
-  Lax: ['def', 'spd'],
-  Lonely: ['atk', 'def'],
-  Mild: ['spa', 'def'],
-  Modest: ['spa', 'atk'],
-  Naive: ['spe', 'spd'],
-  Naughty: ['atk', 'spd'],
-  Quiet: ['spa', 'spe'],
-  Rash: ['spa', 'spd'],
-  Relaxed: ['def', 'spe'],
-  Sassy: ['spd', 'spe'],
-  Timid: ['spe', 'atk']
-};
-
-const STAT_LABELS = {
-  atk: 'Atk',
-  def: 'Def',
-  spa: 'SpA',
-  spd: 'SpD',
-  spe: 'Spe'
-};
-
-const NATURE_ES_TO_EN = {
-  fuerte: 'Hardy',
-  hurana: 'Lonely',
-  audaz: 'Brave',
-  firme: 'Adamant',
-  picara: 'Naughty',
-  osada: 'Bold',
-  docil: 'Docile',
-  placida: 'Relaxed',
-  agitada: 'Impish',
-  floja: 'Lax',
-  miedosa: 'Timid',
-  activa: 'Hasty',
-  seria: 'Serious',
-  alegre: 'Jolly',
-  ingenua: 'Naive',
-  modesta: 'Modest',
-  afable: 'Mild',
-  mansa: 'Quiet',
-  timida: 'Bashful',
-  alocada: 'Rash',
-  serena: 'Calm',
-  amable: 'Gentle',
-  grosera: 'Sassy',
-  cauta: 'Careful',
-  rara: 'Quirky'
-};
-
-const NEUTRAL_NATURES = new Set([
-  'Bashful',
-  'Docile',
-  'Hardy',
-  'Quirky',
-  'Serious'
-]);
-
-function normalizeNatureName(value) {
-  return String(value ?? '')
-    .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
-function resolveNatureName(value) {
-  const normalized = normalizeNatureName(value);
-
-  if (!normalized) return null;
-
-  const english = [
-    ...Object.keys(NATURE_EFFECTS),
-    ...NEUTRAL_NATURES
-  ].find(name => normalizeNatureName(name) === normalized);
-
-  return english || NATURE_ES_TO_EN[normalized] || null;
-}
-
-function getNatureEffect(natureName) {
-  const key = resolveNatureName(natureName);
-
-  if (!key) return '';
-
-  if (NEUTRAL_NATURES.has(key)) {
-    return 'Neutral';
-  }
-
-  const [up, down] = NATURE_EFFECTS[key];
-
-  return `+${STAT_LABELS[up]} / -${STAT_LABELS[down]}`;
-}
-
-
 
 /**
  * TRADUCCIONES PARA TEAM SHEET
@@ -331,6 +222,11 @@ async function getTeamSheetLookups() {
  * @param {string} lang
  * @param {Object} targetTranslations
  */
+export async function teamTranslator(lang) {
+  const catalog = await loadTeamSheetLanguageCatalog(lang);
+  return (await createTeamSheetTranslator(lang, catalog)).translate;
+}
+
 async function createTeamSheetTranslator(
   lang,
   targetTranslations
@@ -1234,51 +1130,7 @@ function getStats(
   ivs = validateIVs(normalizeIVs(ivs));
   evs = validateEVs(normalizeEVs(evs));
 
-  const ret = {
-    hp: 0,
-    atk: 0,
-    def: 0,
-    spa: 0,
-    spd: 0,
-    spe: 0
-  };
-
-  const baseStats = pokedex[poke];
-  const nature = natures[nat];
-
-  for (const [key] of Object.entries(baseStats)) {
-    const effectiveEV = evs[key] * 8;
-
-    if (key === 'hp') {
-      ret.hp = Math.floor(
-        (
-          (
-            (
-              2 * baseStats.hp +
-              ivs.hp +
-              effectiveEV / 4
-            ) * level
-          ) / 100
-        ) + level + 10
-      );
-    } else {
-      ret[key] = Math.floor(
-        Math.floor(
-          (
-            (
-              (
-                2 * baseStats[key] +
-                ivs[key] +
-                effectiveEV / 4
-              ) * level
-            ) / 100
-          ) + 5
-        ) * nature[key]
-      );
-    }
-  }
-
-  return ret;
+  return calculateStats(poke, ivs, evs, level, nat);
 }
 
 /**

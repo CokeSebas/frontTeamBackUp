@@ -146,8 +146,8 @@
 </template>
 
 <script setup>
-//import axios from 'axios';
-import api from '@/services/api';
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import { getVerifiedSession, saveVerifiedSession, verificationError, resendVerification } from '@/services/accountFlow.mjs';
 import {
   computed,
@@ -163,7 +163,6 @@ const authStore = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 const mode = inject('mode', 'light');
 
@@ -189,13 +188,6 @@ const token = computed(() => {
 });
 
 const hasToken = computed(() => token.value.length > 0);
-
-function buildApiUrl(path) {
-  const baseUrl = String(apiUrl || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-}
 
 function scheduleRedirect() {
   window.clearTimeout(redirectTimer);
@@ -226,24 +218,20 @@ async function verifyAccount() {
   errorDetail.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl('users/verify-account'),
-      {
-        params: { token: token.value },
-        signal: requestController.signal
-      }
-    );
+    const response = await usersService.verify({
+      params: { token: token.value },
+      signal: requestController.signal
+    });
 
-    const session = getVerifiedSession(response?.data);
-    saveVerifiedSession(session, authStore, localStorage);
+    const session = getVerifiedSession(response);
+    await saveVerifiedSession(session, authStore);
 
     status.value = 'success';
     scheduleRedirect();
   } catch (error) {
 
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -284,9 +272,7 @@ async function resendVerificationEmail() {
 
   try {
 
-    resendMessage.value = await resendVerification(
-      api, buildApiUrl('users/resend-verification-email'), email
-    );
+    resendMessage.value = await resendVerification(usersService, email);
 
   } catch (error) {
 
@@ -295,10 +281,7 @@ async function resendVerificationEmail() {
       error
     );
 
-    resendMessage.value =
-      error?.response?.status === 429
-        ? 'Has realizado demasiadas solicitudes. Espera unos minutos.'
-        : 'No fue posible procesar la solicitud. Inténtalo nuevamente.';
+    resendMessage.value = getApiErrorMessage(error, 'No fue posible procesar la solicitud. Inténtalo nuevamente.');
 
   } finally {
 

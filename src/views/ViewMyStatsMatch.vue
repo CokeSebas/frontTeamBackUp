@@ -432,8 +432,10 @@
 </template>
 
 <script>
-//import axios from 'axios';
-import api from '@/services/api';
+import { matchesService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
+
 import html2canvas from 'html2canvas';
 import { useAuthStore } from '@/stores/authStore';
 import logo from '@/assets/pokecircuit.png';
@@ -448,10 +450,7 @@ export default {
   name: 'ViewMyStatsMatch',
 
   inject: {
-    apiUrl: {
-      default: ''
-    },
-    gifLoading: {
+        gifLoading: {
       default: ''
     },
     mode: {
@@ -509,12 +508,6 @@ export default {
   },
 
   methods: {
-    buildApiUrl(path) {
-      const baseUrl = String(this.apiUrl ?? '').replace(/\/+$/, '');
-      const normalizedPath = String(path ?? '').replace(/^\/+/, '');
-
-      return `${baseUrl}/${normalizedPath}`;
-    },
 
     detectGlobalTheme() {
       if (typeof document === 'undefined') {
@@ -569,23 +562,14 @@ export default {
       this.errorMessage = '';
 
       try {
-        const { token, userId } = this.getAuthData();
-        const response = await api.get(
-          this.buildApiUrl(`matches/tournament-users/${userId}`),
-          {
-            headers: {
-              ...(token ? { Authorization: 'Bearer ' + token } : {})
-            }
-          }
-        );
+        const { userId } = this.getAuthData();
+        const response = await matchesService.getByUser(userId);
 
-        this.tournaments = Array.isArray(response.data)
-          ? response.data
-          : [];
+        this.tournaments = listData(response);
       } catch (error) {
         console.error('Error al cargar los torneos:', error);
         this.tournaments = [];
-        this.errorMessage = this.getErrorMessage(
+        this.errorMessage = getApiErrorMessage(
           error,
           'No fue posible cargar tus torneos. Intenta nuevamente.'
         );
@@ -625,19 +609,11 @@ export default {
       this.detailErrors[tournamentName] = '';
 
       try {
-        const { token } = this.getAuthData();
-        const response = await api.post(
-          this.buildApiUrl('matches/tournament-detail'),
-          {
-            userId,
-            name: tournamentName
-          },
-          {
-            headers: {
-              ...(token ? { Authorization: 'Bearer ' + token } : {})
-            }
-          }
-        );
+        this.getAuthData();
+        const response = await matchesService.detail({
+          userId,
+          name: tournamentName
+        });
 
         /** @type {TournamentDetail} */
         const detail = response.data;
@@ -650,7 +626,7 @@ export default {
         };
       } catch (error) {
         console.error('Error al cargar el detalle del torneo:', error);
-        this.detailErrors[tournamentName] = this.getErrorMessage(
+        this.detailErrors[tournamentName] = getApiErrorMessage(
           error,
           'No fue posible cargar el detalle del torneo.'
         );
@@ -809,27 +785,10 @@ export default {
         .toLowerCase() || 'tournament';
     },
 
-    getErrorMessage(error, fallbackMessage) {
-      return error?.response?.data?.message
-        || error?.message
-        || fallbackMessage;
-    }
   },
 
   async mounted() {
     this.initializeThemeObserver();
-
-    const authStore = useAuthStore();
-
-    if (!authStore.isAuthenticated) {
-      await this.$router.replace({
-        path: '/login',
-        query: {
-          redirect: this.$route.fullPath
-        }
-      });
-      return;
-    }
 
     try {
       await this.loadStats();

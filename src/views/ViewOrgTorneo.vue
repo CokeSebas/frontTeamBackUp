@@ -152,10 +152,11 @@
 </template>
 
 <script setup>
-import { computed, inject, onMounted, ref, unref } from 'vue'
-//import axios from 'axios'
-import api from '@/services/api';
-import { tournamentRequestError } from '@/services/tournamentRequests.mjs';
+import { getTournamentErrorMessage } from '@/services/apiError.js';
+import { tournamentsService } from '@/services/modules';
+import { useAuthStore } from '@/stores/authStore';
+import { computed, inject, onMounted, ref } from 'vue';
+
 import { useRoute, useRouter } from 'vue-router'
 import Swal from 'sweetalert2'
 import { useI18n } from 'vue-i18n'
@@ -164,7 +165,6 @@ const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
 
-const apiUrl = inject('apiUrl', '')
 const mode = inject('mode', 'light')
 
 const isOrganizer = ref(false)
@@ -185,19 +185,19 @@ const files = ref(createEmptyFiles())
 const uploadConfigurations = [
   {
     key: 'carga_ronda',
-    endpoint: 'tournament-rounds/upload-round',
+    upload: tournamentsService.uploadRound,
     loadingTitleKey: 'tournamentsSeccion.uploadingRound',
     successTitleKey: 'tournamentsSeccion.roundUploaded'
   },
   {
     key: 'carga_resultado',
-    endpoint: 'tournament-results/upload-results',
+    upload: tournamentsService.uploadResults,
     loadingTitleKey: 'tournamentsSeccion.uploadingResults',
     successTitleKey: 'tournamentsSeccion.resultsUploaded'
   },
   {
     key: 'carga_standing',
-    endpoint: 'tournament-standing/upload-standing',
+    upload: tournamentsService.uploadStanding,
     loadingTitleKey: 'tournamentsSeccion.uploadingStanding',
     successTitleKey: 'tournamentsSeccion.standingUploaded'
   }
@@ -220,10 +220,8 @@ const hasAnyFile = computed(() => (
 ))
 
 onMounted(async () => {
-  const hasOrganizerPermission = (
-    sessionStorage.getItem('isOrganizer') === 'true' ||
-    sessionStorage.getItem('isAdmin') === 'true'
-  )
+  const { user } = useAuthStore();
+  const hasOrganizerPermission = user?.isOrganizer || user?.isAdmin;
 
   if (!hasOrganizerPermission) {
     await Swal.fire({
@@ -299,23 +297,16 @@ const onFileChange = async (event, key) => {
   files.value[key] = selectedFile
 }
 
-const buildApiUrl = (endpoint) => {
-  const normalizedBaseUrl = String(unref(apiUrl) ?? '').replace(/\/+$/, '')
-  const normalizedEndpoint = String(endpoint).replace(/^\/+/, '')
-
-  return `${normalizedBaseUrl}/${normalizedEndpoint}/${tournamentId.value}`
-}
-
 const getErrorMessage = (error) => {
-  return tournamentRequestError(error, 'Error al subir el archivo.')
+  return getTournamentErrorMessage(error, 'Error al subir el archivo.')
 }
 
-const uploadFileWithFormData = async (file, endpoint) => {
+const uploadFileWithFormData = async (file, upload) => {
   const formData = new FormData()
   formData.append('file', file)
 
   // Axios agrega automáticamente el boundary correcto de multipart/form-data.
-  await api.post(buildApiUrl(endpoint), formData)
+  await upload(tournamentId.value, formData)
 }
 
 const uploadFiles = async () => {
@@ -355,7 +346,7 @@ const uploadFiles = async () => {
         text: file.name
       })
 
-      await uploadFileWithFormData(file, configuration.endpoint)
+      await uploadFileWithFormData(file, configuration.upload)
       clearFile(configuration.key)
     }
 

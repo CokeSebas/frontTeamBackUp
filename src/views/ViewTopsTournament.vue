@@ -175,10 +175,12 @@
 </template>
 
 <script setup>
+import { tournamentsService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import { computed, inject, nextTick, onMounted, ref, unref } from 'vue'
 import { useRoute } from 'vue-router'
-//import axios from 'axios'
-import api from '@/services/api';
+
 import html2canvas from 'html2canvas'
 import Swal from 'sweetalert2'
 
@@ -187,7 +189,6 @@ import { createEvent } from '@/services/eventService'
 import { trackAppEvent } from "@/services/appEventService";
 
 const mode = inject('mode', ref('light'))
-const apiUrl = inject('apiUrl', '')
 const gifLoading = inject('gifLoading', '')
 const sunIcon = inject('sunIcon', '')
 const moonIcon = inject('moonIcon', '')
@@ -231,12 +232,6 @@ const canDownload = computed(() => (
   topPlayers.value.length > 0
 ))
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) ?? '').replace(/\/+$/, '')
-  const normalizedPath = String(path).replace(/^\/+/, '')
-  return `${baseUrl}/${normalizedPath}`
-}
-
 const registerAnalyticsEvent = async (description) => {
   try {
     await createEvent({
@@ -248,14 +243,6 @@ const registerAnalyticsEvent = async (description) => {
   } catch (error) {
     // La analítica no debe interrumpir la experiencia principal.
     console.warn('No se pudo registrar el evento del top del torneo', error)
-  }
-}
-
-const trackAppEventSafely = async (eventData) => {
-  try {
-    await trackAppEvent(apiUrl, eventData);
-  } catch (error) {
-    console.warn('No se pudo registrar el evento de la aplicación:', error);
   }
 }
 
@@ -273,11 +260,9 @@ const loadTopPlayers = async () => {
   }
 
   try {
-    const response = await api.get(
-      buildApiUrl(`tournament-top-players/tops/${encodeURIComponent(tournamentId)}`)
-    )
+    const response = await tournamentsService.top(tournamentId)
 
-    const players = Array.isArray(response.data) ? response.data : []
+    const players = listData(response)
     topPlayers.value = players
     tournamentTop.value = players[0]?.tournament ?? null
     if (idTorneo.value === tournamentId) {
@@ -289,7 +274,7 @@ const loadTopPlayers = async () => {
         `Visualización de la imagen del top del torneo ${tournamentName.value}`
       )
 
-      void trackAppEventSafely({
+      void trackAppEvent({
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
         date: new Date().toISOString(),
         type: `top_tournament, id_tournament: ${idTorneo.value}`,
@@ -300,8 +285,7 @@ const loadTopPlayers = async () => {
   } catch (error) {
     console.error('Error cargando el top del torneo', error)
     errorMessage.value =
-      error?.response?.data?.message ||
-      error?.response?.data?.error ||
+      getApiErrorMessage(error) ||
       'Ocurrió un problema al consultar los resultados. Inténtalo nuevamente.'
   } finally {
     loading.value = false
@@ -419,14 +403,13 @@ const downloadImage = async (theme) => {
       `Descarga de imagen ${selectedTheme} del torneo ${idTorneo.value}`
     );
 
-    void trackAppEventSafely({
+    void trackAppEvent({
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       date: new Date().toISOString(),
       type: `top_tournament, id_tournament: ${idTorneo.value}`,
       description: `Usuario visualizó el top del torneo ${tournamentName.value}`,
     });
 
-    
   } catch (error) {
     console.error('Error generando la imagen del torneo', error)
     await Swal.fire({

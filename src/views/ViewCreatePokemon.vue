@@ -296,6 +296,9 @@ IVs: 0 Atk
 </template>
 
 <script setup>
+import { formatsService, pokemonService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -305,8 +308,7 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import Swal from 'sweetalert2';
 import { useHead } from '@vueuse/head';
 import { useRoute, useRouter } from 'vue-router';
@@ -315,7 +317,6 @@ import { useAuthStore } from '@/stores/authStore';
 
 const STORAGE_KEY = 'formPokemon';
 
-const apiUrl = inject('apiUrl', '');
 const mode = inject('mode', 'light');
 
 const router = useRouter();
@@ -448,13 +449,6 @@ useHead({
   ]
 });
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const clearFormError = () => {
   formError.value = '';
 };
@@ -466,11 +460,7 @@ const touchRequiredFields = () => {
 };
 
 const normalizeSubFormats = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.data)
-      ? data.data
-      : [];
+  const source = listData(data);
 
   return source
     .filter(
@@ -561,15 +551,12 @@ const getSubFormats = async () => {
   subFormatsController = new AbortController();
 
   try {
-    const response = await api.get(
-      buildApiUrl('subformats'),
-      {
-        signal: subFormatsController.signal
-      }
-    );
+    const response = await formatsService.subformats({
+      signal: subFormatsController.signal
+    });
 
     const normalizedSubFormats = normalizeSubFormats(
-      response?.data
+      response
     );
 
     if (!normalizedSubFormats.length) {
@@ -579,8 +566,7 @@ const getSubFormats = async () => {
     subFormats.value = normalizedSubFormats;
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -624,7 +610,6 @@ const createPayload = (userId) => ({
 });
 
 const isSuccessfulResponse = (data) =>
-  data?.salida?.[0]?.status === 'success' ||
   data?.status === 'success' ||
   data?.success === true;
 
@@ -653,17 +638,14 @@ const createPokemon = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await api.post(
-      buildApiUrl('pokemon'),
-      createPayload(userId),
+    const response = await pokemonService.create(createPayload(userId),
       {
         signal: requestController.signal
-      }
-    );
+      });
 
-    if (!isSuccessfulResponse(response?.data)) {
+    if (!isSuccessfulResponse(response)) {
       throw new Error(
-        response?.data?.message || 'CREATE_POKEMON_FAILED'
+        response?.message || 'CREATE_POKEMON_FAILED'
       );
     }
 
@@ -686,8 +668,7 @@ const createPokemon = async () => {
     await router.replace(redirectTo);
   } catch (error) {
     if (
-      error?.name === 'CanceledError' ||
-      error?.code === 'ERR_CANCELED'
+      isCanceledRequest(error)
     ) {
       return;
     }
@@ -695,7 +676,7 @@ const createPokemon = async () => {
     console.error('Error al crear el Pokémon:', error);
 
     formError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.addPokemonError');
 
     await Swal.fire({

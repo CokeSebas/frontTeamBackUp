@@ -249,6 +249,8 @@
 </template>
 
 <script setup>
+import { tournamentsService } from '@/services/modules';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -257,12 +259,10 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
-const apiUrl = inject('apiUrl', '');
 const mode = inject('mode', 'light');
 const gifLoading = inject('gifLoading', null);
 
@@ -329,15 +329,6 @@ const formattedLastUpdate = computed(() => {
     return parsedDate.toLocaleString('es-CL');
   }
 });
-
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
 
 const normalizeNumber = (value, fallback = 0) => {
   const numericValue = Number(value);
@@ -497,10 +488,6 @@ const clearStandingData = () => {
   standingsByCategory.value = {};
 };
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const loadStandings = async () => {
   if (tournamentId.value == null) {
     loading.value = false;
@@ -518,14 +505,9 @@ const loadStandings = async () => {
   requestController = controller;
 
   try {
-    const response = await api.get(
-      buildApiUrl(
-        `tournament-standing/${tournamentId.value}`
-      ),
-      {
-        signal: controller.signal
-      }
-    );
+    const response = await tournamentsService.standings(tournamentId.value, {
+      signal: controller.signal
+    });
 
     const standings = normalizeStandingsResponse(
       response?.data
@@ -578,7 +560,7 @@ const loadStandings = async () => {
     clearStandingData();
 
     loadError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.loadingDataError') ||
       'No se pudo cargar la clasificación.';
   } finally {

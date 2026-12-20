@@ -78,9 +78,10 @@
 </template>
 
 <script setup>
+import { usersService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
 import { inject, onMounted, ref } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import Swal from 'sweetalert2';
@@ -89,7 +90,6 @@ const route = useRoute();
 const router = useRouter();
 const { t } = useI18n();
 
-const apiUrl = inject('apiUrl', '');
 const mode = inject('mode', 'light');
 
 const newPassword = ref('');
@@ -99,13 +99,6 @@ const isLoading = ref(false);
 const getToken = () => {
   const token = route.query.token;
   return Array.isArray(token) ? token[0] : token;
-};
-
-const buildApiUrl = (path) => {
-  const baseUrl = String(apiUrl || '').replace(/\/+$/, '');
-  const normalizedPath = String(path || '').replace(/^\/+/, '');
-
-  return `${baseUrl}/${normalizedPath}`;
 };
 
 const showInvalidLinkMessage = async () => {
@@ -124,7 +117,7 @@ const resetPassword = async () => {
 
   const token = getToken();
 
-  if (!token || !apiUrl || !newPassword.value) {
+  if (!token || !newPassword.value) {
     await showInvalidLinkMessage();
     return;
   }
@@ -132,7 +125,7 @@ const resetPassword = async () => {
   isLoading.value = true;
 
   try {
-    await api.post(buildApiUrl('users/reset-password'), {
+    await usersService.resetPassword({
       token,
       newPassword: newPassword.value
     });
@@ -147,9 +140,7 @@ const resetPassword = async () => {
 
     await router.replace('/login');
   } catch (error) {
-    const apiMessage = api.isAxiosError(error)
-      ? error.response?.data?.message
-      : null;
+    const apiMessage = getApiErrorMessage(error);
 
     console.error('No fue posible restablecer la contraseña:', error);
 

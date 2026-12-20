@@ -200,6 +200,10 @@
 </template>
 
 <script setup>
+import { resendVerification } from '@/services/accountFlow.mjs';
+import { usersService } from '@/services/modules';
+import { googleLoginUrl } from '@/services/api';
+import { getApiErrorMessage, isCanceledRequest } from '@/services/apiError.js';
 import {
   computed,
   inject,
@@ -207,8 +211,7 @@ import {
   ref,
   unref
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import Swal from 'sweetalert2';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
@@ -217,8 +220,6 @@ import { GOOGLE_REDIRECT_KEY, safeLoginRedirect } from '@/services/googleSession
 import { createEvent } from '@/services/eventService';
 import { trackAppEvent } from "@/services/appEventService";	
 
-
-const apiUrl = inject('apiUrl');
 const mode = inject('mode');
 
 const router = useRouter();
@@ -264,15 +265,6 @@ const passwordError = computed(() =>
     : 'Ingresa tu contraseña.'
 );
 
-const buildApiUrl = (path) => {
-  const baseUrl = String(unref(apiUrl) || '')
-    .replace(/\/+$/, '');
-  const cleanPath = String(path || '')
-    .replace(/^\/+/, '');
-
-  return `${baseUrl}/${cleanPath}`;
-};
-
 const clearFormError = () => {
   formError.value = '';
   showResendVerification.value = false;
@@ -288,15 +280,11 @@ const togglePassword = () => {
   showPassword.value = !showPassword.value;
 };
 
-const isCanceledRequest = (error) =>
-  error?.name === 'CanceledError' ||
-  error?.code === 'ERR_CANCELED';
-
 const getSafeRedirect = () => safeLoginRedirect(route.query.redirect);
 
 const continueWithGoogle = () => {
   sessionStorage.setItem(GOOGLE_REDIRECT_KEY, getSafeRedirect());
-  window.location.assign(buildApiUrl('auth/google'));
+  window.location.assign(googleLoginUrl());
 };
 
 const extractLoginData = (responseData) => {
@@ -332,37 +320,7 @@ const extractLoginData = (responseData) => {
 };
 
 const storeSession = ({ token, userId, user }) => {
-  authStore.login(user, token, userId);
-
-  localStorage.setItem('token', token);
-
-  const fullName = [
-    user.name,
-    user.lastName
-  ]
-    .map((value) => String(value || '').trim())
-    .filter(Boolean)
-    .join(' ');
-
-  if (fullName) {
-    localStorage.setItem('userName', fullName);
-  } else {
-    localStorage.removeItem('userName');
-  }
-
-  if (user.isAdmin !== undefined) {
-    sessionStorage.setItem(
-      'isAdmin',
-      String(Boolean(user.isAdmin))
-    );
-  }
-
-  if (user.isOrganizer !== undefined) {
-    sessionStorage.setItem(
-      'isOrganizer',
-      String(Boolean(user.isOrganizer))
-    );
-  }
+  return authStore.login(user, token, userId);
 };
 
 const registerLoginEvent = async () => {
@@ -381,14 +339,6 @@ const registerLoginEvent = async () => {
   }
 };
 
-const trackAppEventSafely = async (eventData) => {
-  try {
-    await trackAppEvent(apiUrl, eventData);
-  } catch (error) {
-    console.warn('No se pudo registrar el evento de la aplicación:', error);
-  }
-}
-
 const resendVerificationEmail = async () => {
   if (isResending.value || !showResendVerification.value || emailError.value) {
     return;
@@ -398,19 +348,7 @@ const resendVerificationEmail = async () => {
   resendMessage.value = '';
 
   try {
-    const response = await api.post(
-      buildApiUrl('users/resend-verification-email'),
-      { email: normalizedEmail.value }
-    );
-
-    const result = response?.data?.salida?.[0];
-
-    if (result?.status !== 'success') {
-      throw new Error('RESEND_FAILED');
-    }
-
-    resendMessage.value = result.message ||
-      'Si tu cuenta está pendiente de activación, recibirás un nuevo enlace. Revisa también spam.';
+    resendMessage.value = await resendVerification(usersService, normalizedEmail.value);
 
     await Swal.fire({
       title: 'Solicitud recibida',
@@ -419,9 +357,7 @@ const resendVerificationEmail = async () => {
       confirmButtonText: t('buttons.accept')
     });
   } catch (error) {
-    resendMessage.value = error?.response?.status === 429
-      ? 'Demasiadas solicitudes. Intenta nuevamente más tarde.'
-      : 'No fue posible solicitar un nuevo enlace. Inténtalo más tarde.';
+    resendMessage.value = getApiErrorMessage(error, 'No fue posible solicitar un nuevo enlace. Inténtalo más tarde.');
   } finally {
     isResending.value = false;
   }
@@ -445,18 +381,15 @@ const login = async () => {
   requestController = new AbortController();
 
   try {
-    const response = await api.post(
-      buildApiUrl('users/login'),
-      {
-        email: normalizedEmail.value,
-        passwordHash: password.value
-      },
-      {
-        signal: requestController.signal
-      }
-    );
+    const response = await usersService.login({
+      email: normalizedEmail.value,
+      passwordHash: password.value
+    },
+    {
+      signal: requestController.signal
+    });
 
-    const responseCode = Number(response?.data?.code);
+    const responseCode = Number(response?.code);
 
     if (responseCode !== 200) {
       throw new Error(
@@ -466,17 +399,17 @@ const login = async () => {
       );
     }
 
-    const loginData = extractLoginData(response?.data);
+    const loginData = extractLoginData(response);
 
     if (!loginData) {
       throw new Error('INVALID_LOGIN_RESPONSE');
     }
 
-    storeSession(loginData);
+    await storeSession(loginData);
 
     registerLoginEvent();
 
-    await trackAppEventSafely({
+    await trackAppEvent({
       userAgent: navigator.userAgent,
       date: new Date().toISOString(),
       type: 'login_user',
@@ -510,7 +443,7 @@ const login = async () => {
     console.error('Error al iniciar sesión:', error);
 
     formError.value =
-      error?.response?.data?.message ||
+      getApiErrorMessage(error) ||
       t('responseApisSeccion.errorLogin');
 
     await Swal.fire({

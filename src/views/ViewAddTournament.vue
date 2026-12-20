@@ -388,6 +388,9 @@
 </template>
 
 <script setup>
+import { tournamentsService } from '@/services/modules';
+import { getApiErrorMessage } from '@/services/apiError.js';
+import { listData } from '@/services/apiResponse.mjs';
 import {
   computed,
   inject,
@@ -397,8 +400,7 @@ import {
   unref,
   watch
 } from 'vue';
-//import axios from 'axios';
-import api from '@/services/api';
+
 import { useAuthStore } from '@/stores/authStore';
 import Swal from 'sweetalert2';
 import { useRouter } from 'vue-router';
@@ -414,7 +416,6 @@ const TOURNAMENT_TYPES = new Set([
 const TOURNAMENT_FORMATS = new Set(['tcg', 'vgc']);
 
 const mode = inject('mode', 'light');
-const apiUrl = inject('apiUrl', '');
 const gifLoading = inject('gifLoading', '');
 
 const router = useRouter();
@@ -505,43 +506,13 @@ const observeTheme = () => {
     });
 };
 
-const isOrganizer = () =>
-  typeof window !== 'undefined'
-  && sessionStorage.getItem('isOrganizer') === 'true';
-
-const buildApiUrl = (path = '') => {
-  const baseUrl = String(unref(apiUrl) || '').replace(/\/+$/, '');
-  const cleanPath = String(path || '').replace(/^\/+/, '');
-
-  return baseUrl
-    ? `${baseUrl}/${cleanPath}`
-    : `/${cleanPath}`;
-};
-
-const getToken = () =>
-  typeof window !== 'undefined'
-    ? localStorage.getItem('token')
-    : null;
-
-const getAuthHeaders = () => {
-  const token = getToken();
-
-  return token
-    ? { Authorization: `Bearer ${token}` }
-    : {};
-};
+const isOrganizer = () => !!authStore.user?.isOrganizer;
 
 const authStore = useAuthStore();
 const getUserId = () => authStore.getSessionIdentity()?.userId ?? null;
 
 const normalizeTournaments = (data) => {
-  const source = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.datos)
-      ? data.datos
-      : Array.isArray(data?.data)
-        ? data.data
-        : [];
+  const source = listData(data);
 
   return source.filter(
     (tournament) =>
@@ -608,18 +579,13 @@ const loadTournaments = async () => {
   loadError.value = '';
 
   try {
-    const response = await api.get(
-      buildApiUrl(`tournaments/torneos-user/${userId}`),
-      {
-        headers: getAuthHeaders()
-      }
-    );
+    const response = await tournamentsService.getByUser(userId);
 
     if (currentRequestId !== requestId) {
       return;
     }
 
-    tournaments.value = normalizeTournaments(response?.data);
+    tournaments.value = normalizeTournaments(response);
   } catch (error) {
     if (currentRequestId !== requestId) {
       return;
@@ -629,8 +595,7 @@ const loadTournaments = async () => {
     tournaments.value = [];
 
     loadError.value =
-      error?.response?.data?.message
-      || error?.response?.data?.error
+      getApiErrorMessage(error)
       || t('responseApisSeccion.loadingDataError')
       || 'No fue posible cargar los torneos.';
   } finally {
@@ -703,13 +668,7 @@ const createTournament = async () => {
   };
 
   try {
-    await api.post(
-      buildApiUrl('tournaments'),
-      payload,
-      {
-        headers: getAuthHeaders()
-      }
-    );
+    await tournamentsService.create(payload);
 
     await Swal.fire({
       icon: 'success',
@@ -729,8 +688,7 @@ const createTournament = async () => {
       icon: 'error',
       title: 'No pudimos crear el torneo',
       text:
-        error?.response?.data?.message
-        || error?.response?.data?.error
+        getApiErrorMessage(error)
         || 'Revisa los datos e intenta nuevamente.'
     });
   } finally {
